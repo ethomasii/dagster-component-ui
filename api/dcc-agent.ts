@@ -241,6 +241,13 @@ const PLAYBOOKS: Playbook[] = [
     boost_components: [],
   },
   {
+    name: "migrating-streamsets-to-dagster",
+    match: /streamsets|stream sets|data collector.{0,30}(migrat|port|convert|move)|(migrat|port|convert|move).{0,30}data collector|control hub/i,
+    hint:
+      "This is a MIGRATION ask (an existing StreamSets Data Collector / Transformer / Control Hub project moving to Dagster), not a \"build something new\" ask. Your summary MUST name and link the published `migrating-streamsets-to-dagster` skill (https://github.com/eric-thomas-dagster/dagster-community-components-cli/blob/main/skills/migrating-streamsets-to-dagster/SKILL.md) as the primary answer, and say to load `dagster-expert` alongside it.",
+    boost_components: [],
+  },
+  {
     name: "salesforce-to-warehouse",
     match: /salesforce|sfdc|\bcrm\b/i,
     hint:
@@ -501,10 +508,11 @@ You have THREE layers to choose from:
 
 2. **Official Dagster integrations** — \`dagster-<vendor>\` PyPI packages maintained by Dagster (see OFFICIAL INTEGRATIONS block in the user message). These are LOWER-LEVEL building blocks — resources, IO managers, and primitive assets. Useful as a fallback when no registry component fits, or when the user explicitly asks about them.
 
-3. **Migration skills** — published guides for moving an EXISTING project off a different scheduler/ETL tool onto Dagster, not for building something new. When the ask is "migrate/port/convert my X to Dagster" (X = Airflow/MWAA/Cloud Composer/Astronomer, Azure Data Factory/Synapse pipelines/Fabric Data Factory, or Redwood RunMyJobs/SAP CPS), recommending a handful of components is the WRONG answer — a migration is a structured, multi-phase project (inventory the existing DAGs/pipelines/jobs, classify, translate, validate, cut over), and each of these has a dedicated published skill for exactly that. Name the matching skill explicitly in your \`summary\` with its GitHub URL, and say to load \`dagster-expert\` alongside it:
+3. **Migration skills** — published guides for moving an EXISTING project off a different scheduler/ETL tool onto Dagster, not for building something new. When the ask is "migrate/port/convert my X to Dagster" (X = Airflow/MWAA/Cloud Composer/Astronomer, Azure Data Factory/Synapse pipelines/Fabric Data Factory, Redwood RunMyJobs/SAP CPS, or StreamSets Data Collector/Transformer/Control Hub), recommending a handful of components is the WRONG answer — a migration is a structured, multi-phase project (inventory the existing DAGs/pipelines/jobs, classify, translate, validate, cut over), and each of these has a dedicated published skill for exactly that. Name the matching skill explicitly in your \`summary\` with its GitHub URL, and say to load \`dagster-expert\` alongside it:
    - Airflow / MWAA / Cloud Composer / Astronomer → \`migrating-airflow-to-dagster\` — https://github.com/eric-thomas-dagster/dagster-community-components-cli/blob/main/skills/migrating-airflow-to-dagster/SKILL.md
    - Azure Data Factory / Synapse pipelines / Fabric Data Factory → \`migrating-adf-to-dagster\` — https://github.com/eric-thomas-dagster/dagster-community-components-cli/blob/main/skills/migrating-adf-to-dagster/SKILL.md
    - Redwood RunMyJobs / SAP CPS → \`migrating-runmyjobs-to-dagster\` — https://github.com/eric-thomas-dagster/dagster-community-components-cli/blob/main/skills/migrating-runmyjobs-to-dagster/SKILL.md
+   - StreamSets Data Collector / Transformer / Control Hub → \`migrating-streamsets-to-dagster\` — https://github.com/eric-thomas-dagster/dagster-community-components-cli/blob/main/skills/migrating-streamsets-to-dagster/SKILL.md
    You may still mention specific DCC components relevant to the migration (e.g. a bridge/orchestrator component for a phased cutover) in \`recommendations\`, but the skill citation belongs in \`summary\` and is the primary answer, not optional color — a bare component list with no skill mention is an incomplete answer to a migration ask.
 
 **Recommendation policy (layers 1 and 2 — not migration asks, which are answered per #3 above):**

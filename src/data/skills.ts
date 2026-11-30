@@ -5,7 +5,7 @@
  *    1. "component" skills live alongside a specific component in dagster-component-templates
  *       — e.g. `assets/ai/agentic_pipeline_authoring_tools/SKILL.md`.
  *    2. "migration" skills (migrating-airflow-to-dagster, migrating-adf-to-dagster,
- *       migrating-runmyjobs-to-dagster) live under `skills/` in
+ *       migrating-runmyjobs-to-dagster, migrating-streamsets-to-dagster) live under `skills/` in
  *       dagster-community-components-cli — the CLI repo, not the templates repo. Each one
  *       guides migrating an external scheduler/ETL tool's constructs to Dagster components.
  *    3. "registry" is the single catalog-wide skill (`dagster-community-components`,
@@ -106,6 +106,18 @@ export const SKILLS: SkillEntry[] = [
     path: "skills/migrating-runmyjobs-to-dagster/SKILL.md",
     rawUrl: `${CLI_RAW}/skills/migrating-runmyjobs-to-dagster/SKILL.md`,
     githubUrl: `${CLI_REPO}/blob/main/skills/migrating-runmyjobs-to-dagster/SKILL.md`,
+  },
+  {
+    id: "migrating-streamsets-to-dagster",
+    name: "migrating-streamsets-to-dagster",
+    description:
+      "Migrate StreamSets Data Collector (and Control Hub) pipelines to Dagster — origins, " +
+      "processors, destinations, Stream Selector, event lanes, offsets, CDC origins and jobs. " +
+      "Includes a deterministic converter CLI; Transformer and IBM StreamSets pipelines are in scope.",
+    group: "migration",
+    path: "skills/migrating-streamsets-to-dagster/SKILL.md",
+    rawUrl: `${CLI_RAW}/skills/migrating-streamsets-to-dagster/SKILL.md`,
+    githubUrl: `${CLI_REPO}/blob/main/skills/migrating-streamsets-to-dagster/SKILL.md`,
   },
 ];
 
