@@ -462,6 +462,16 @@ dd {
   min-width: 260px;
 }
 
+/* Vendor "Components" tables add short single-word columns around the prose column
+   (name | category | what it does | validation). Once the first column has a floor,
+   auto table-layout gives the unconstrained prose column whatever room it wants and
+   starves the short columns down to a sliver next to it. Cap the prose column so the
+   short ones get their natural (small) width back instead of being squeezed to ~0. */
+.examples-markdown table th:nth-child(3),
+.examples-markdown table td:nth-child(3) {
+  max-width: 420px;
+}
+
 .doc-viewer-markdown img {
   max-width: 100%;
   height: auto;
