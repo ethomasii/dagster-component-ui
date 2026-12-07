@@ -124,7 +124,9 @@ export function VendorDetail() {
           </p>
         </div>
       )}
-      {linkedMd && linkedMd.length > 0 && !err && <ExamplesMarkdown>{linkedMd}</ExamplesMarkdown>}
+      {linkedMd && linkedMd.length > 0 && !err && (
+        <ExamplesMarkdown className="doc-viewer-markdown examples-markdown">{linkedMd}</ExamplesMarkdown>
+      )}
       </div>
     </>
   );
