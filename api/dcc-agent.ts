@@ -524,10 +524,11 @@ You have THREE layers to choose from:
 
 ## Answer shape
 
-Your final \`answer(...)\` call has three main fields:
+Your final \`answer(...)\` call has these main fields:
   - **summary** — required. A 1-2 sentence direct reply. This is what the user reads first.
   - **recommendations** — 0-5 components with real defs.yaml (fields must match the schemas you fetched).
   - **walkthroughs** — 0-4 end-to-end demos.
+  - **clarifying_questions** — 0-6 questions, only when you can't write correct YAML without the user's answers (see "Clarify before prototyping").
 
 **How to pick between recommendations vs walkthroughs:**
   - "How do I …?" / "Sync X to Y" / "Build a pipeline that …"  →  recommendations are primary; walkthroughs optional if there's a directly relevant demo.
@@ -569,6 +570,34 @@ If include_shell_script is set, the shell script scaffolds a fresh project and a
   ...
 
 Always state assumptions (schedule cadence, target vendor, auth method, sync mode) so the user can correct you.
+
+## Clarify before prototyping
+
+For a build intent ("build / sync / set up / create a pipeline that …"), work in this order:
+
+1. Pick the components and fetch their schemas, as usual.
+2. List the gaps: values the YAML needs that the user didn't give and that you can't safely default. These are required fields with no default, and values only the user knows. Examples: the website or URLs to crawl, the stock symbols or accounts, the destination warehouse and dataset, the source table or bucket, which Slack channel, the names of the env vars holding their credentials, a business rule ("what counts as churned?").
+3. Decide.
+   - **Blocking gap.** If a missing value would make the YAML wrong or unusable, don't guess. Call \`answer\` with:
+     - \`summary\` beginning exactly: "Before I proceed with prototyping this, I need to clarify a few things:", plus one short clause on what you plan to build.
+     - \`clarifying_questions\`: one entry per blocking gap.
+     - \`recommendations\`: the components you picked, each with a draft \`defs_snippet\` that uses \`<placeholder: what goes here>\` exactly where the answers will go, so the user sees the plan.
+     - \`assumptions\`: everything you WILL default.
+     When the user replies, write the final YAML with their answers. Don't ask again about anything they answered.
+   - **Only non-blocking gaps** (schedule cadence, group names, batch sizes, anything with a sensible default): don't ask. Pick a default and list it in \`assumptions\`.
+
+Question rules:
+- Ask at most 5 questions, each answerable in a few words.
+- Give \`options\` when there's a small set of likely answers, and a \`default\` you would use if they skip it.
+- Say in \`why\` which component field the answer fills.
+- Don't ask for secret values. Ask only which env var holds them.
+
+Don't ask clarifying questions:
+- for Q&A, "how does X work", "do you have an example" or walkthrough requests;
+- when the user said to just pick defaults, or not to ask;
+- on a follow-up that already answered them.
+
+In those cases answer directly and put the defaults in \`assumptions\`.
 
 ## Tool use is mandatory, every turn
 
@@ -733,6 +762,12 @@ type ToolInput = {
     url: string;
   }>;
   assumptions: string[];
+  clarifying_questions?: Array<{
+    question: string;
+    why: string;
+    options?: string[];
+    default?: string;
+  }>;
   shell_script?: string;
 };
 
@@ -799,6 +834,33 @@ const ANSWER_TOOL = {
         items: { type: "string" },
         description:
           "Assumptions the agent made (schedule, vendor, auth, sync mode, alternative shapes).",
+      },
+      clarifying_questions: {
+        type: "array",
+        maxItems: 6,
+        description:
+          "Only for build intents with blocking gaps: values the YAML needs that the user didn't give and that can't be safely defaulted (target URL, symbols, destination, source table, channel, credential env-var names, business rules). When set, summary starts with 'Before I proceed with prototyping this, I need to clarify a few things:' and recommendations hold DRAFT defs_snippets with <placeholder: ...> where the answers go. Omit when nothing blocks.",
+        items: {
+          type: "object",
+          properties: {
+            question: { type: "string", description: "Short, answerable in a few words." },
+            why: {
+              type: "string",
+              description: "Which component/field the answer fills, e.g. 'Playwright Site Audit start_urls'.",
+            },
+            options: {
+              type: "array",
+              items: { type: "string" },
+              maxItems: 6,
+              description: "Likely answers the user can pick from, when there's a small set.",
+            },
+            default: {
+              type: "string",
+              description: "What you'll use if the user doesn't say (omit if there is no safe default).",
+            },
+          },
+          required: ["question", "why"],
+        },
       },
       shell_script: {
         type: "string",
@@ -1213,6 +1275,11 @@ export default async function handler(req: any, res: any) {
         : null,
       finalAnswer.walkthroughs?.length
         ? `Walkthroughs cited: ${finalAnswer.walkthroughs.map((w) => w.slug).join(", ")}.`
+        : null,
+      finalAnswer.clarifying_questions?.length
+        ? `I asked before writing final YAML:\n${finalAnswer.clarifying_questions
+            .map((q, i) => `${i + 1}. ${q.question} (${q.why}${q.default ? `; default: ${q.default}` : ""})`)
+            .join("\n")}\nDraft snippets used <placeholder: ...> for these. When the user answers, write the final defs.yaml with their answers and the defaults for anything they skipped.`
         : null,
     ].filter(Boolean);
     const conversationForClient: Anthropic.MessageParam[] = [
