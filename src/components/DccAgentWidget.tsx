@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { OPEN_DCC_WIDGET_EVENT, type OpenDccWidgetDetail } from "../lib/openDccWidget";
 import { loadStoredThread, saveStoredThread } from "../lib/dccAgentThreadStore";
+import { loadTemplate, renderDashboardPreview, type DashboardPreview } from "../lib/dashboardPreview";
 import {
   Sparkles,
   X,
@@ -64,6 +65,8 @@ type AgentResponse = {
    *  the plan, YAML and assumptions come with the next answer. */
   clarifying_questions?: ClarifyingQuestion[];
   shell_script?: string;
+  /** Sample-content preview of an html_dashboard page, rendered with the real template. */
+  preview?: DashboardPreview;
   /** Opaque — the client never reads this, just stores it and resends it
    *  verbatim on the next question so the agent remembers this exchange. */
   conversation?: unknown[];
@@ -858,6 +861,10 @@ function AnswerBlock({
         </section>
       )}
 
+      {!clarifying && answer.preview?.document && (
+        <DashboardPreviewCard preview={answer.preview} onAskRestyle={onDraftReply} />
+      )}
+
       {!clarifying && answer.recommendations && answer.recommendations.length > 0 && (
         <section className="dcc-fade-in">
           <div style={sectionTitleStyle}>
@@ -928,6 +935,119 @@ function AnswerBlock({
       )}
       </div>
     </div>
+  );
+}
+
+/** Renders the agent's sample dashboard with the real html_dashboard template in a sandboxed iframe
+ *  (scripts allowed for Chart.js, no same-origin access). */
+function DashboardPreviewCard({
+  preview,
+  onAskRestyle,
+}: {
+  preview: DashboardPreview;
+  onAskRestyle?: (text: string) => void;
+}) {
+  const [html, setHtml] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setError(null);
+    loadTemplate(preview.template_url)
+      .then((tpl) => {
+        if (!cancelled) setHtml(renderDashboardPreview(tpl, preview));
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [preview]);
+
+  const openFull = () => {
+    if (!html) return;
+    const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    window.open(url, "_blank", "noopener");
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  };
+
+  const chip = (label: string, text: string) => (
+    <button
+      key={label}
+      type="button"
+      onClick={() => onAskRestyle?.(text)}
+      style={{
+        padding: "2px 8px",
+        fontSize: 11,
+        borderRadius: 999,
+        border: "1px solid var(--border)",
+        background: "transparent",
+        color: "var(--text)",
+        cursor: "pointer",
+      }}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <section className="dcc-fade-in">
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <div style={sectionTitleStyle}>Preview (sample data)</div>
+        {html && (
+          <button
+            type="button"
+            onClick={openFull}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
+              padding: "3px 8px",
+              fontSize: 11,
+              borderRadius: 6,
+              border: "1px solid var(--border)",
+              background: "transparent",
+              color: "var(--cyan)",
+              cursor: "pointer",
+            }}
+          >
+            <ExternalLink size={11} aria-hidden />
+            Open full size
+          </button>
+        )}
+      </div>
+      {error ? (
+        <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "6px 0 0" }}>Couldn't load the preview: {error}</p>
+      ) : html ? (
+        <iframe
+          title="Dashboard preview"
+          sandbox="allow-scripts allow-popups"
+          srcDoc={html}
+          style={{
+            width: "100%",
+            height: 460,
+            marginTop: 6,
+            border: "1px solid var(--border)",
+            borderRadius: 8,
+            background: "#fff",
+          }}
+        />
+      ) : (
+        <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "6px 0 0", display: "flex", alignItems: "center", gap: 6 }}>
+          <Loader2 size={12} className="dcc-spin" aria-hidden /> Rendering preview…
+        </p>
+      )}
+      {onAskRestyle && (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 6, alignItems: "center" }}>
+          <span style={{ fontSize: 11, color: "var(--text-muted)", marginRight: 2 }}>Change the look:</span>
+          {chip("Light theme", "Switch the dashboard to the light theme.")}
+          {chip("Navy background", "Make the dashboard background navy blue.")}
+          {chip("Brand color…", "Use our brand color <hex> as the accent.")}
+          {chip("Serif font", "Use a serif font for the dashboard.")}
+        </div>
+      )}
+    </section>
   );
 }
 
