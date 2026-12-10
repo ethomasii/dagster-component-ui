@@ -82,6 +82,7 @@ type AgentResponse = {
     cache_write_tokens?: number;
     manifest_total: number;
     playbooks_matched?: string[];
+    fetches_reused?: number;
     schemas_fetched?: number;
     readmes_fetched?: number;
     walkthroughs_fetched?: number;
@@ -950,6 +951,7 @@ function AnswerBlock({
             ` · ${answer.meta.readme_searches} README search${answer.meta.readme_searches === 1 ? "" : "es"}`}
           {(answer.meta.skill_refs_fetched ?? 0) > 0 &&
             ` · ${answer.meta.skill_refs_fetched} skill ref${answer.meta.skill_refs_fetched === 1 ? "" : "s"}`}
+          {(answer.meta.fetches_reused ?? 0) > 0 && ` · ${answer.meta.fetches_reused} reused`}
           {answer.meta.playbooks_matched && answer.meta.playbooks_matched.length > 0 &&
             ` · playbook: ${answer.meta.playbooks_matched.join(", ")}`}
         </p>

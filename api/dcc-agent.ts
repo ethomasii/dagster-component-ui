@@ -358,6 +358,36 @@ function matchPlaybooks(intent: string): Playbook[] {
   return PLAYBOOKS.filter((p) => p.match.test(intent));
 }
 
+/** Text of a message's text blocks (content may be a string or a block array). */
+function messageText(m: Anthropic.MessageParam | undefined): string {
+  if (!m) return "";
+  if (typeof m.content === "string") return m.content;
+  return m.content.map((b: any) => (b?.type === "text" ? String(b.text ?? "") : "")).join("\n");
+}
+
+/** The conversation's FIRST question (its "Intent: ..." line). A follow-up like "1. Which channel? → C0123" says
+ *  nothing about what is being built, so playbooks are matched on this plus the follow-up. */
+function originalIntent(conv: Anthropic.MessageParam[] | null): string {
+  if (!conv) return "";
+  const first = conv.find((m) => m.role === "user");
+  return /^Intent: (.*)$/m.exec(messageText(first))?.[1] ?? "";
+}
+
+/** Fetches already answered earlier in the conversation (tool:argument), so a follow-up doesn't pay to
+ *  receive the same schema/README/walkthrough/reference again: the results are still in the replayed history. */
+function priorFetchKeys(conv: Anthropic.MessageParam[] | null): Set<string> {
+  const keys = new Set<string>();
+  for (const m of conv ?? []) {
+    if (m.role !== "assistant" || typeof m.content === "string") continue;
+    for (const b of m.content as any[]) {
+      if (b?.type !== "tool_use") continue;
+      const arg = b.input?.component_name ?? b.input?.slug ?? b.input?.topic;
+      if (arg) keys.add(`${b.name}:${String(arg)}`);
+    }
+  }
+  return keys;
+}
+
 // ── Official Dagster integrations (docs.dagster.io/integrations/libraries) ─
 //
 // Sourced 2026-09 from docs.dagster.io. The registry repo
@@ -653,7 +683,7 @@ For a build intent ("build / sync / set up / create a pipeline that …"), work 
      - \`clarifying_questions\`: one entry per blocking gap.
      - \`recommendations\`: the components you picked, with \`component_name\`, \`why\`, \`category\` and \`install_command\`, and \`defs_snippet\` set to an empty string. The user sees only their names, as a hint of direction.
      - \`assumptions\`: an empty list. Fold any default the user might want to override into a question's \`default\` instead.
-     When the user replies, give the full answer: complete defs_snippets with their answers filled in, and the defaults you chose in \`assumptions\`. Don't ask again about anything they answered.
+     When the user replies, give the full answer: complete defs_snippets with their answers filled in, and the defaults you chose in \`assumptions\`. Keep the components you picked and use the schemas you already fetched: don't fetch them again. Don't ask again about anything they answered.
    - **Only non-blocking gaps** (schedule cadence, group names, batch sizes, credential env-var names, branches, anything with a sensible default): don't ask. Pick a default and list it in \`assumptions\`.
 
 Question rules:
@@ -1156,7 +1186,7 @@ export default async function handler(req: any, res: any) {
       if (c.name) componentsByName.set(c.name, c);
     }
 
-    const playbooks = matchPlaybooks(intent);
+    const playbooks = matchPlaybooks(priorConversation ? `${originalIntent(priorConversation)}\n${intent}` : intent);
     const playbookBlock = playbooks.length
       ? `\nPLAYBOOK HINTS (matched patterns — weight these heavily):\n${playbooks
           .map((p) => `  [${p.name}] ${p.hint}`)
@@ -1179,6 +1209,12 @@ export default async function handler(req: any, res: any) {
     const followUpBlock = [
       `Intent: ${intent}`,
       "",
+      ...(priorConversation
+        ? [
+            "This is a follow-up in the same conversation. Every schema, README, walkthrough and skill reference fetched above is current: use it, and don't fetch it again. Fetch only components you are adding now. If the user just answered your clarifying questions, keep the components you picked and go straight to the full answer.",
+            "",
+          ]
+        : []),
       includeShell
         ? "The user wants a full project scaffold — include a `shell_script` in your answer."
         : "The user wants a recommendation only — do not include a `shell_script`.",
@@ -1267,6 +1303,8 @@ export default async function handler(req: any, res: any) {
     // Multi-turn tool-use loop. Cap at 12 iterations — with 5 tools
     // now, agent may do several fetches + a search + an answer.
     const MAX_ITERATIONS = 12;
+    const fetchedKeys = priorFetchKeys(priorConversation);
+    let fetchesReused = 0;
     let inputTokens = 0;
     let outputTokens = 0;
     let cacheReadTokens = 0;
@@ -1392,6 +1430,19 @@ export default async function handler(req: any, res: any) {
       const toolResults: Anthropic.ToolResultBlockParam[] = [];
       for (const block of toolUseBlocks) {
         const b = block as any;
+        const fetchArg = b.input?.component_name ?? b.input?.slug ?? b.input?.topic;
+        const fetchKey = b.name !== ANSWER_TOOL.name && b.name !== SEARCH_READMES_TOOL.name && fetchArg ? `${b.name}:${String(fetchArg)}` : null;
+        if (fetchKey && fetchedKeys.has(fetchKey)) {
+          // Same fetch already answered earlier in this conversation: its result is still in the history.
+          fetchesReused += 1;
+          toolResults.push({
+            type: "tool_result",
+            tool_use_id: b.id,
+            content: `Already fetched earlier in this conversation (${String(fetchArg)}); use that result above. Don't fetch it again.`,
+          });
+          continue;
+        }
+        if (fetchKey) fetchedKeys.add(fetchKey);
         if (b.name === ANSWER_TOOL.name) {
           finalAnswer = b.input as ToolInput;
           // No tool_result needed — this is the terminal call.
@@ -1557,6 +1608,7 @@ export default async function handler(req: any, res: any) {
         cache_write_tokens: cacheWriteTokens,
         manifest_total: manifest.components.length,
         playbooks_matched: playbooks.map((p) => p.name),
+        fetches_reused: fetchesReused,
         schemas_fetched: schemasFetched,
         readmes_fetched: readmesFetched,
         walkthroughs_fetched: walkthroughsFetched,
