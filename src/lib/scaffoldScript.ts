@@ -168,6 +168,7 @@ export function buildDeployScript(recs: ScaffoldRec[], opts: DeployOptions): str
     "",
     "# 7. Add the deploy config + workflow on a branch, so the first deploy is a branch deployment",
     "git switch -c dagster-plus-deploy",
+    "uv add -q dagster-cloud   # the Dagster+ build requires it",
     hybrid
       ? "uv run dg plus deploy configure hybrid --git-provider github   # asks for the agent platform and registry"
       : "uv run dg plus deploy configure serverless --git-provider github",
