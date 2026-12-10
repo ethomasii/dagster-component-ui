@@ -262,7 +262,8 @@ const PLAYBOOKS: Playbook[] = [
   },
   {
     name: "github-to-warehouse",
-    match: /\bgithub\b/i,
+    // "host it on GitHub Pages" is hosting, not GitHub ingestion.
+    match: /\bgithub\b(?!\s*pages)/i,
     hint:
       "For GitHub issues/PRs/commits ingestion, prefer the GitHub-specific dlt ingestion component with `destination` set for direct writes. Add Pandera Asset Check only if the user explicitly asks for pre-write validation.",
     boost_components: [
@@ -311,7 +312,7 @@ const PLAYBOOKS: Playbook[] = [
     name: "hosted-dashboard-page",
     match: /dashboard|web ?page|html (page|report)|insights page|report page|static (site|page)|\bhost(ed|ing)?\b.{0,30}(page|site|report|dashboard)|(page|site|report|dashboard).{0,30}\bhost(ed|ing)?\b/i,
     hint:
-      "The user wants a PAGE people open in a browser, refreshed on a schedule, with a consistent look. Shape: data/research components -> agentic_pipeline with an `op: extract` step whose output_schema is html_dashboard's DOCUMENT_SCHEMA (fetch html_dashboard's README for it; set max_tokens ~4000) -> html_dashboard (fixed template: the look never changes; put deterministic numbers and charts in item_data from a DataFrame, e.g. technical_indicators output=latest) -> static_site_publish to HOST it -> cron_schedule with execution_timezone. NEVER have an LLM step write the HTML, and never stop at a local file when the user said dashboard/page. Hosting is a BLOCKING clarifying question unless the user named it: ask where to host, with options S3 + CloudFront, GitHub Pages, Netlify, Azure static website, GCS, or a local/shared folder (default: GitHub Pages), and ask which env var holds that target's credentials.",
+      "The user wants a PAGE people open in a browser, refreshed on a schedule, with a consistent look. Shape: data/research components -> agentic_pipeline with an `op: extract` step whose output_schema is html_dashboard's DOCUMENT_SCHEMA (fetch html_dashboard's README for it; set max_tokens ~4000) -> html_dashboard (fixed template: the look never changes; put deterministic numbers and charts in item_data from a DataFrame, e.g. technical_indicators output=latest) -> static_site_publish to HOST it -> cron_schedule with execution_timezone. NEVER have an LLM step write the HTML, and never stop at a local file when the user said dashboard/page. Hosting is a BLOCKING clarifying question only when the user didn't name a host: ask where to host, with options S3 + CloudFront, GitHub Pages, Netlify, Vercel, Azure static website, GCS, or a local/shared folder (default: GitHub Pages). Never ask about anything with a conventional default: use GITHUB_TOKEN / branch gh-pages for GitHub Pages, NETLIFY_AUTH_TOKEN, VERCEL_TOKEN, the default AWS/GCP/Azure credential chain, and list those in assumptions. When the user named the host and the API-key env vars, ask nothing: answer with the full plan, YAML and preview.",
     boost_components: ["html_dashboard", "static_site_publish", "agentic_pipeline", "cron_schedule"],
   },
   {
@@ -598,7 +599,7 @@ For a build intent ("build / sync / set up / create a pipeline that …"), work 
      - \`recommendations\`: the components you picked, with \`component_name\`, \`why\`, \`category\` and \`install_command\`, and \`defs_snippet\` set to an empty string. The user sees only their names, as a hint of direction.
      - \`assumptions\`: an empty list. Fold any default the user might want to override into a question's \`default\` instead.
      When the user replies, give the full answer: complete defs_snippets with their answers filled in, and the defaults you chose in \`assumptions\`. Don't ask again about anything they answered.
-   - **Only non-blocking gaps** (schedule cadence, group names, batch sizes, anything with a sensible default): don't ask. Pick a default and list it in \`assumptions\`.
+   - **Only non-blocking gaps** (schedule cadence, group names, batch sizes, credential env-var names, branches, anything with a sensible default): don't ask. Pick a default and list it in \`assumptions\`.
 
 Question rules:
 - Ask at most 5 questions, each answerable in a few words.
@@ -904,7 +905,7 @@ const ANSWER_TOOL = {
         type: "array",
         maxItems: 6,
         description:
-          "Only for build intents with blocking gaps: values the YAML needs that the user didn't give and that can't be safely defaulted (target URL, symbols, destination, source table, channel, credential env-var names, business rules). When set, summary starts with 'Before I proceed with prototyping this, I need to clarify a few things:', recommendations name the planned components with empty defs_snippets, and assumptions is empty: the full plan comes after the answers. Omit when nothing blocks.",
+          "Only for build intents with blocking gaps: values the YAML needs that the user didn't give and that can't be safely defaulted (target URL, symbols, destination, source table, channel, business rules). Credential env-var names, branches, regions and similar have conventional defaults (GITHUB_TOKEN, gh-pages, OPENAI_API_KEY, ...): use the default and list it in assumptions instead of asking. When set, summary starts with 'Before I proceed with prototyping this, I need to clarify a few things:', recommendations name the planned components with empty defs_snippets, and assumptions is empty: the full plan comes after the answers. Omit when nothing blocks.",
         items: {
           type: "object",
           properties: {
@@ -1136,10 +1137,14 @@ export default async function handler(req: any, res: any) {
     // section is the primary mitigation (prompt-level instead of API-level enforcement);
     // callClaude's one-shot retry below (a reminder user turn, not a fresh iteration) is
     // the backstop for the rare case that doesn't fix.
+    const MAX_OUTPUT_TOKENS = 16000;
     const callClaude = (msgs: Anthropic.MessageParam[]) =>
       anthropic.messages.create({
         model,
-        max_tokens: 4096,
+        // A full pipeline answer (several defs_snippets + a dashboard preview) runs well past 4k
+        // tokens; at 4096 the answer tool call was cut off mid-JSON and the UI showed only the
+        // summary. 16k stays under the SDK's non-streaming time limit.
+        max_tokens: MAX_OUTPUT_TOKENS,
         // Explicit breakpoint caches tools + system together (tools render
         // first, so a breakpoint on the last system block covers both).
         system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
@@ -1163,6 +1168,35 @@ export default async function handler(req: any, res: any) {
     for (let iter = 0; iter < MAX_ITERATIONS; iter++) {
       emit("progress", { message: iter === 0 ? "Asking Claude…" : "Thinking…" });
       let response = await callClaude(messages);
+      if (response.stop_reason === "max_tokens") {
+        // A tool call cut off at the output limit has incomplete input (an answer with only a
+        // summary, no recommendations). Count the spend, then ask again for a tighter answer.
+        inputTokens += response.usage.input_tokens;
+        outputTokens += response.usage.output_tokens;
+        cacheReadTokens += response.usage.cache_read_input_tokens ?? 0;
+        cacheWriteTokens += response.usage.cache_creation_input_tokens ?? 0;
+        emit("progress", { message: "Answer was too long; asking for a tighter one…" });
+        const last = messages[messages.length - 1];
+        const lastBlocks: any[] =
+          typeof last.content === "string" ? [{ type: "text", text: last.content }] : [...(last.content as any[])];
+        response = await callClaude([
+          ...messages.slice(0, -1),
+          {
+            role: last.role,
+            content: [
+              ...lastBlocks,
+              {
+                type: "text",
+                text: "Your previous reply hit the output limit and was cut off. Make one tool call and keep it compact: short why/notes, defs_snippets with only the fields that matter, at most 3 sections per dashboard item in a preview, and at most 30 points per preview series.",
+              },
+            ],
+          },
+        ]);
+        if (response.stop_reason === "max_tokens") {
+          emit("error", { message: "The answer was too long even after a retry. Try asking for fewer components at once." });
+          return res.end();
+        }
+      }
       inputTokens += response.usage.input_tokens;
       outputTokens += response.usage.output_tokens;
       cacheReadTokens += response.usage.cache_read_input_tokens ?? 0;
