@@ -3,6 +3,7 @@ import { OPEN_DCC_WIDGET_EVENT, type OpenDccWidgetDetail } from "../lib/openDccW
 import { loadStoredThread, saveStoredThread } from "../lib/dccAgentThreadStore";
 import { loadTemplate, previewTemplateUrl, renderPreview, type DashboardPreview } from "../lib/dashboardPreview";
 import { signupLink, type AccountNeeded } from "../lib/signupLinks";
+import { buildScaffoldScript } from "../lib/scaffoldScript";
 import {
   Sparkles,
   X,
@@ -218,22 +219,6 @@ export function useDccAgentChat() {
     return sendMessage(q, undefined, includeShell, { newSession: thread.length > 0 });
   }
 
-  /** Retroactive scaffold request: re-anchors on the conversation snapshot
-   *  right after a prior answer (not necessarily the latest one) so the
-   *  model has exactly that recommendation in context, and forces
-   *  `include_shell_script` on for this one call — no need to have had the
-   *  checkbox ticked back when the original question was asked. */
-  async function requestScaffoldFor(index: number) {
-    if (loading) return;
-    const item = thread[index];
-    if (!item) return;
-    await sendMessage(
-      "Give me the project-scaffold shell script for what you just recommended.",
-      item.answer.conversation,
-      true,
-    );
-  }
-
   async function requestDeployFor(index: number, repo: string, org: string, kind: "serverless" | "hybrid" = "serverless") {
     if (loading) return;
     const item = thread[index];
@@ -269,7 +254,6 @@ export function useDccAgentChat() {
     progress,
     submit,
     submitFresh,
-    requestScaffoldFor,
     requestDeployFor,
     reset,
   };
@@ -379,7 +363,6 @@ export function DccAgentChatPanel({ chat }: { chat: DccAgentChat }) {
             {item.newSession && <NewSessionDivider />}
             <AnswerBlock
               item={item}
-              onRequestScaffold={() => chat.requestScaffoldFor(i)}
               onRequestDeploy={(repo, org, kind) => chat.requestDeployFor(i, repo, org, kind)}
               scaffoldDisabled={chat.loading}
               onDraftReply={i === chat.thread.length - 1 ? putDraftInInput : undefined}
@@ -725,14 +708,12 @@ function parseClarifyDraft(draft: string, questions: ClarifyingQuestion[]): Reco
 
 function AnswerBlock({
   item,
-  onRequestScaffold,
   onRequestDeploy,
   scaffoldDisabled,
   onDraftReply,
   currentDraft,
 }: {
   item: ThreadItem;
-  onRequestScaffold: () => void;
   onRequestDeploy?: (repo: string, org: string, kind: "serverless" | "hybrid") => void;
   scaffoldDisabled: boolean;
   /** Only passed for the latest exchange: fills the input box with a reply. */
@@ -743,6 +724,8 @@ function AnswerBlock({
   const questions = answer.clarifying_questions ?? [];
   const clarifying = questions.length > 0;
   const canOfferScaffold = !clarifying && !answer.shell_script && (answer.recommendations?.length ?? 0) > 0;
+  /** Built locally from this answer's own install commands + defs snippets: no second agent call. */
+  const [localScript, setLocalScript] = useState<string | null>(null);
   const pickOption = (qi: number, option: string) => {
     if (!onDraftReply) return;
     const picked = parseClarifyDraft(currentDraft ?? "", questions);
@@ -919,12 +902,19 @@ function AnswerBlock({
         </section>
       )}
 
-      {canOfferScaffold && (
+      {canOfferScaffold && localScript && (
+        <section>
+          <div style={sectionTitleStyle}>Project scaffold script</div>
+          <CodeBlock code={localScript} lang="bash" />
+        </section>
+      )}
+
+      {canOfferScaffold && !localScript && (
         <button
           type="button"
-          onClick={onRequestScaffold}
+          onClick={() => setLocalScript(buildScaffoldScript(answer.recommendations ?? []))}
           disabled={scaffoldDisabled}
-          title="Ask the agent for a ready-to-run scaffold script for this recommendation"
+          title="Build a ready-to-run scaffold script from these recommendations"
           style={{
             alignSelf: "flex-start",
             display: "inline-flex",
