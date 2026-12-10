@@ -59,8 +59,9 @@ type AgentResponse = {
   recommendations?: Recommendation[];
   walkthroughs?: Walkthrough[];
   assumptions: string[];
-  /** Set when the agent needs answers before it writes final YAML. Its
-   *  recommendations are then a draft plan with <placeholder: ...> values. */
+  /** Set when the agent needs answers before it writes final YAML. The
+   *  widget then shows only the questions and the planned component names;
+   *  the plan, YAML and assumptions come with the next answer. */
   clarifying_questions?: ClarifyingQuestion[];
   shell_script?: string;
   /** Opaque — the client never reads this, just stores it and resends it
@@ -721,6 +722,14 @@ function AnswerBlock({
         </section>
       )}
 
+      {clarifying && (answer.recommendations?.length ?? 0) > 0 && (
+        <p style={{ margin: 0, fontSize: 11.5, color: "var(--text-muted)" }}>
+          Planning to use:{" "}
+          {answer.recommendations!.map((r) => r.component_name).join(", ")}. The full plan
+          and YAML come after your answers.
+        </p>
+      )}
+
       {clarifying && (
         <section className="dcc-fade-in">
           <div style={sectionTitleStyle}>Questions ({questions.length})</div>
@@ -785,7 +794,7 @@ function AnswerBlock({
         </section>
       )}
 
-      {answer.walkthroughs && answer.walkthroughs.length > 0 && (
+      {!clarifying && answer.walkthroughs && answer.walkthroughs.length > 0 && (
         <section className="dcc-fade-in">
           <div style={sectionTitleStyle}>
             Walkthroughs ({answer.walkthroughs.length})
@@ -798,7 +807,7 @@ function AnswerBlock({
         </section>
       )}
 
-      {answer.assumptions?.length > 0 && (
+      {!clarifying && answer.assumptions?.length > 0 && (
         <section className="dcc-fade-in">
           <div style={sectionTitleStyle}>Assumptions</div>
           <ul style={{ margin: "6px 0 0 18px", padding: 0, lineHeight: 1.55, fontSize: 12 }}>
@@ -809,10 +818,10 @@ function AnswerBlock({
         </section>
       )}
 
-      {answer.recommendations && answer.recommendations.length > 0 && (
+      {!clarifying && answer.recommendations && answer.recommendations.length > 0 && (
         <section className="dcc-fade-in">
           <div style={sectionTitleStyle}>
-            {clarifying ? "Draft plan" : "Recommended"} ({answer.recommendations.length})
+            Recommended ({answer.recommendations.length})
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 6 }}>
             {answer.recommendations.map((r) => (
