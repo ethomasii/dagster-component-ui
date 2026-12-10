@@ -1110,11 +1110,12 @@ function DashboardPreviewCard({
   const [error, setError] = useState<string | null>(null);
   const isReport = preview.component === "pdf_report";
   const isSite = preview.component === "static_site";
+  const isChat = preview.component === "chatbot";
 
   useEffect(() => {
     let cancelled = false;
     setError(null);
-    loadTemplate(previewTemplateUrl(preview))
+    (isChat ? Promise.resolve("") : loadTemplate(previewTemplateUrl(preview)))
       .then((tpl) => {
         if (!cancelled) setHtml(renderPreview(tpl, preview));
       })
@@ -1155,7 +1156,7 @@ function DashboardPreviewCard({
   return (
     <section className="dcc-fade-in">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <div style={sectionTitleStyle}>{isReport ? "PDF report preview (sample data)" : isSite ? "Website preview (sample data)" : "Preview (sample data)"}</div>
+        <div style={sectionTitleStyle}>{isReport ? "PDF report preview (sample data)" : isSite ? "Website preview (sample data)" : isChat ? "Chatbot preview (sample conversation)" : "Preview (sample data)"}</div>
         {html && (
           <button
             type="button"
@@ -1182,7 +1183,7 @@ function DashboardPreviewCard({
         <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "6px 0 0" }}>Couldn't load the preview: {error}</p>
       ) : html ? (
         <iframe
-          title={isReport ? "PDF report preview" : isSite ? "Website preview" : "Dashboard preview"}
+          title={isReport ? "PDF report preview" : isSite ? "Website preview" : isChat ? "Chatbot preview" : "Dashboard preview"}
           sandbox="allow-scripts allow-popups"
           srcDoc={html}
           style={{
@@ -1201,8 +1202,15 @@ function DashboardPreviewCard({
       )}
       {onAskRestyle && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 6, alignItems: "center" }}>
-          <span style={{ fontSize: 11, color: "var(--text-muted)", marginRight: 2 }}>Change the look:</span>
-          {isSite ? (
+          <span style={{ fontSize: 11, color: "var(--text-muted)", marginRight: 2 }}>{isChat ? "Change it:" : "Change the look:"}</span>
+          {isChat ? (
+            <>
+              {chip("Use Teams instead", "Make it a Microsoft Teams bot instead of Slack.")}
+              {chip("Shorter answers", "Make the bot's answers shorter, with one code snippet at most.")}
+              {chip("Add our wiki…", "Also index our internal docs in <Confluence / Notion / Google Drive / GitHub>.")}
+              {chip("Ask another question", "Show the bot answering a harder, multi-step question.")}
+            </>
+          ) : isSite ? (
             <>
               {chip("Dark theme", "Switch the site to the dark theme.")}
               {chip("Light/dark switch", "Add a light/dark mode switch to the site.")}
