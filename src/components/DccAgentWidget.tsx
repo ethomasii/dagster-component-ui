@@ -47,11 +47,21 @@ type Walkthrough = {
   url: string;
 };
 
+type ClarifyingQuestion = {
+  question: string;
+  why: string;
+  options?: string[];
+  default?: string;
+};
+
 type AgentResponse = {
   summary?: string;
   recommendations?: Recommendation[];
   walkthroughs?: Walkthrough[];
   assumptions: string[];
+  /** Set when the agent needs answers before it writes final YAML. Its
+   *  recommendations are then a draft plan with <placeholder: ...> values. */
+  clarifying_questions?: ClarifyingQuestion[];
   shell_script?: string;
   /** Opaque — the client never reads this, just stores it and resends it
    *  verbatim on the next question so the agent remembers this exchange. */
@@ -309,6 +319,8 @@ export function DccAgentChatPanel({ chat }: { chat: DccAgentChat }) {
               item={item}
               onRequestScaffold={() => chat.requestScaffoldFor(i)}
               scaffoldDisabled={chat.loading}
+              onDraftReply={i === chat.thread.length - 1 ? (text) => chat.setIntent(text) : undefined}
+              currentDraft={chat.intent}
             />
           </div>
         ))}
@@ -617,17 +629,50 @@ export function DccAgentWidget() {
  *  below it (summary/recommendations/etc., same content as before — just
  *  grouped so it visibly reads as a reply to that bubble, not a fresh
  *  standalone report). */
+/** Numbered reply skeleton for the agent's clarifying questions: one line
+ *  per question, prefilled with any answer already picked. */
+function clarifyTemplate(questions: ClarifyingQuestion[], picked: Record<number, string> = {}): string {
+  return questions.map((q, i) => `${i + 1}. ${q.question} → ${picked[i] ?? ""}`).join("\n");
+}
+
+/** Reads the answers back out of a draft built by clarifyTemplate, so
+ *  clicking a second option keeps what was already typed for the others. */
+function parseClarifyDraft(draft: string, questions: ClarifyingQuestion[]): Record<number, string> {
+  const out: Record<number, string> = {};
+  for (const line of draft.split("\n")) {
+    const m = line.match(/^(\d+)\.\s.*?→\s?(.*)$/);
+    if (m) {
+      const idx = Number(m[1]) - 1;
+      if (idx >= 0 && idx < questions.length && m[2].trim()) out[idx] = m[2].trim();
+    }
+  }
+  return out;
+}
+
 function AnswerBlock({
   item,
   onRequestScaffold,
   scaffoldDisabled,
+  onDraftReply,
+  currentDraft,
 }: {
   item: ThreadItem;
   onRequestScaffold: () => void;
   scaffoldDisabled: boolean;
+  /** Only passed for the latest exchange: fills the input box with a reply. */
+  onDraftReply?: (text: string) => void;
+  currentDraft?: string;
 }) {
   const { question, answer } = item;
-  const canOfferScaffold = !answer.shell_script && (answer.recommendations?.length ?? 0) > 0;
+  const questions = answer.clarifying_questions ?? [];
+  const clarifying = questions.length > 0;
+  const canOfferScaffold = !clarifying && !answer.shell_script && (answer.recommendations?.length ?? 0) > 0;
+  const pickOption = (qi: number, option: string) => {
+    if (!onDraftReply) return;
+    const picked = parseClarifyDraft(currentDraft ?? "", questions);
+    picked[qi] = option;
+    onDraftReply(clarifyTemplate(questions, picked));
+  };
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={{ display: "flex", justifyContent: "flex-end" }}>
@@ -676,6 +721,70 @@ function AnswerBlock({
         </section>
       )}
 
+      {clarifying && (
+        <section className="dcc-fade-in">
+          <div style={sectionTitleStyle}>Questions ({questions.length})</div>
+          <ol style={{ margin: "6px 0 0 18px", padding: 0, lineHeight: 1.55, fontSize: 12.5, display: "flex", flexDirection: "column", gap: 8 }}>
+            {questions.map((q, qi) => (
+              <li key={qi}>
+                <div style={{ color: "var(--text)", fontWeight: 500 }}>{q.question}</div>
+                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                  {q.why}
+                  {q.default ? ` · default: ${q.default}` : ""}
+                </div>
+                {q.options && q.options.length > 0 && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 4 }}>
+                    {q.options.map((o) => (
+                      <button
+                        key={o}
+                        type="button"
+                        onClick={() => pickOption(qi, o)}
+                        disabled={!onDraftReply}
+                        title={onDraftReply ? "Use this answer" : undefined}
+                        style={{
+                          padding: "2px 8px",
+                          fontSize: 11,
+                          borderRadius: 999,
+                          border: "1px solid var(--border)",
+                          background: "transparent",
+                          color: "var(--text)",
+                          cursor: onDraftReply ? "pointer" : "default",
+                        }}
+                      >
+                        {o}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ol>
+          {onDraftReply && (
+            <button
+              type="button"
+              onClick={() => onDraftReply(clarifyTemplate(questions, parseClarifyDraft(currentDraft ?? "", questions)))}
+              style={{
+                marginTop: 8,
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "6px 10px",
+                fontSize: 11.5,
+                fontWeight: 600,
+                borderRadius: 8,
+                border: "1px solid var(--border)",
+                background: "transparent",
+                color: "var(--cyan)",
+                cursor: "pointer",
+              }}
+            >
+              <Send size={11} aria-hidden />
+              Answer in the message box
+            </button>
+          )}
+        </section>
+      )}
+
       {answer.walkthroughs && answer.walkthroughs.length > 0 && (
         <section className="dcc-fade-in">
           <div style={sectionTitleStyle}>
@@ -703,7 +812,7 @@ function AnswerBlock({
       {answer.recommendations && answer.recommendations.length > 0 && (
         <section className="dcc-fade-in">
           <div style={sectionTitleStyle}>
-            Recommended ({answer.recommendations.length})
+            {clarifying ? "Draft plan" : "Recommended"} ({answer.recommendations.length})
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 6 }}>
             {answer.recommendations.map((r) => (
