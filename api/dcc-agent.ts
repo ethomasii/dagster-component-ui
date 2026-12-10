@@ -307,6 +307,20 @@ const PLAYBOOKS: Playbook[] = [
       "For batch ML scoring: pull features (Ingestion component), score with a model asset (see xgboost / sklearn / openai components depending on model type), write predictions back with a DataFrame-to-<warehouse> sink.",
     boost_components: ["DataFrame to BigQuery", "DataFrame to Snowflake", "DataFrame to Postgres"],
   },
+  {
+    name: "hosted-dashboard-page",
+    match: /dashboard|web ?page|html (page|report)|insights page|report page|static (site|page)|\bhost(ed|ing)?\b.{0,30}(page|site|report|dashboard)|(page|site|report|dashboard).{0,30}\bhost(ed|ing)?\b/i,
+    hint:
+      "The user wants a PAGE people open in a browser, refreshed on a schedule, with a consistent look. Shape: data/research components -> agentic_pipeline with an `op: extract` step whose output_schema is html_dashboard's DOCUMENT_SCHEMA (fetch html_dashboard's README for it; set max_tokens ~4000) -> html_dashboard (fixed template: the look never changes; put deterministic numbers and charts in item_data from a DataFrame, e.g. technical_indicators output=latest) -> static_site_publish to HOST it -> cron_schedule with execution_timezone. NEVER have an LLM step write the HTML, and never stop at a local file when the user said dashboard/page. Hosting is a BLOCKING clarifying question unless the user named it: ask where to host, with options S3 + CloudFront, GitHub Pages, Netlify, Azure static website, GCS, or a local/shared folder (default: GitHub Pages), and ask which env var holds that target's credentials.",
+    boost_components: ["html_dashboard", "static_site_publish", "agentic_pipeline", "cron_schedule"],
+  },
+  {
+    name: "stock-research",
+    match: /\bstocks?\b|\btickers?\b|watchlist|\bequit(y|ies)\b|\btrading\b|price (movement|action)/i,
+    hint:
+      "Stock chain without custom Python: market_data_ingestion (yfinance needs no key; lookback_days >= 120) -> technical_indicators (output: latest, chart_dir for one PNG chart per symbol) -> tavily_ingestion (query_template '{symbol} stock news analyst ratings price target sentiment', carry_columns [symbol, close, change_pct, signal, patterns], topic finance) -> agentic_pipeline. Analyst ratings and social sentiment come from Tavily's web results; say so in assumptions. Include a not-financial-advice disclaimer.",
+    boost_components: ["market_data_ingestion", "technical_indicators", "tavily_ingestion"],
+  },
 ];
 
 function matchPlaybooks(intent: string): Playbook[] {
@@ -576,7 +590,7 @@ Always state assumptions (schedule cadence, target vendor, auth method, sync mod
 For a build intent ("build / sync / set up / create a pipeline that …"), work in this order:
 
 1. Pick the components and fetch their schemas, as usual.
-2. List the gaps: values the YAML needs that the user didn't give and that you can't safely default. These are required fields with no default, and values only the user knows. Examples: the website or URLs to crawl, the stock symbols or accounts, the destination warehouse and dataset, the source table or bucket, which Slack channel, the names of the env vars holding their credentials, a business rule ("what counts as churned?").
+2. List the gaps: values the YAML needs that the user didn't give and that you can't safely default. These are required fields with no default, and values only the user knows. Examples: the website or URLs to crawl, the stock symbols or accounts, the destination warehouse and dataset, the source table or bucket, which Slack channel, the names of the env vars holding their credentials, a business rule ("what counts as churned?"), where a dashboard or page should be hosted (S3/CloudFront, GitHub Pages, Netlify, a local folder ...).
 3. Decide.
    - **Blocking gap.** If a missing value would make the YAML wrong or unusable, don't guess, and don't draft the plan yet. Questions come first; the plan comes after the answers. Call \`answer\` with only:
      - \`summary\` beginning exactly: "Before I proceed with prototyping this, I need to clarify a few things:", plus one short clause on what you plan to build.
