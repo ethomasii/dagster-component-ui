@@ -22,17 +22,13 @@ export function countDistinctBrandIntegrations(components: ManifestComponent[]):
  */
 export function newestComponents(components: ManifestComponent[], n: number): ManifestComponent[] {
   if (n <= 0 || !components.length) return [];
-  const dated: Array<{ c: ManifestComponent; ts: number }> = components.map((c) => {
-    // Prefer a first_added field if a future manifest version adds it.
-    // Fall back to validation.last_validated (present on ~half the catalog).
-    const raw = c.first_added ?? c.validation?.last_validated ?? "";
-    const parsed = raw ? Date.parse(raw) : NaN;
-    return { c, ts: Number.isFinite(parsed) ? parsed : 0 };
+  // New components are appended to the end of the manifest, so position is the reliable "newest" signal.
+  // (validation.last_validated is not: a brand-new component has none yet and would sort last.)
+  // A first_added date wins if a future manifest adds one; undated entries keep manifest order after them.
+  const ranked = components.map((c, i) => {
+    const t = c.first_added ? Date.parse(c.first_added) : NaN;
+    return { c, i, t: Number.isFinite(t) ? t : -Infinity };
   });
-  dated.sort((a, b) => {
-    if (b.ts !== a.ts) return b.ts - a.ts;
-    // Tie-breaker: alphabetical by id for stable ordering
-    return (a.c.id ?? "").localeCompare(b.c.id ?? "");
-  });
-  return dated.slice(0, n).map((x) => x.c);
+  ranked.sort((a, b) => (b.t !== a.t ? (b.t > a.t ? 1 : -1) : b.i - a.i));
+  return ranked.slice(0, n).map((x) => x.c);
 }

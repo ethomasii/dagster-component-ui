@@ -148,7 +148,10 @@ export function Home() {
     [components]
   );
 
-  const newestInCatalog = useMemo(() => newestComponents(components, 6), [components]);
+  const [newestShown, setNewestShown] = useState(6);
+  // One extra so the "More" button only shows while there are more to show.
+  const newestPlusOne = useMemo(() => newestComponents(components, newestShown + 1), [components, newestShown]);
+  const newestInCatalog = newestPlusOne.slice(0, newestShown);
 
   const trustBreakdown = useMemo(() => countVerificationBreakdown(components), [components]);
   const trustHistogram = useMemo(() => countTrustSignalHistogram(components), [components]);
@@ -853,6 +856,26 @@ export function Home() {
               <ComponentCard key={componentId(c) || `new-${i}`} c={c} />
             ))}
           </div>
+          {newestPlusOne.length > newestShown && (
+            <div style={{ display: "flex", justifyContent: "center", marginTop: 18 }}>
+              <button
+                type="button"
+                onClick={() => setNewestShown((n) => n + 6)}
+                style={{
+                  padding: "8px 20px",
+                  borderRadius: 999,
+                  border: "1px solid var(--border)",
+                  background: "var(--bg-card)",
+                  color: "var(--text-muted)",
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
+              >
+                More new components…
+              </button>
+            </div>
+          )}
         </section>
       )}
 
