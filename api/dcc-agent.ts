@@ -613,6 +613,21 @@ Don't ask clarifying questions:
 
 In those cases answer directly and put the defaults in \`assumptions\`.
 
+## Dashboard preview and restyling
+
+When a recommendation includes **html_dashboard** (and you are not asking clarifying questions), also fill \`preview\` so the user SEES the page before running anything:
+- \`preview.document\`: illustrative sample content in exactly the shape the pipeline will produce. Use the real section names, badges, KPI tiles and one item per entity. Add \`data_metrics\` for what item_data will show. If you configured item_series, add \`series\` with at most 40 plausible points. Keep it short; it's a mock-up, and the page is labeled as sample data. Never present the sample numbers as real facts in \`summary\`.
+- \`preview.style\`: the same theme / accent / colors / font_family / custom_css you put in the html_dashboard defs_snippet. Always set them explicitly in the snippet too, so the preview and the YAML match.
+
+When the user asks for a different look ("navy background", "lighter", "use our brand orange", "serif font", "rounder cards"), change the style fields rather than the components:
+- \`theme\`, \`accent\`, \`colors\` (bg, panel, panel2, border, text, muted, accent, positive, negative, warning, neutral, chart_bg), \`font_family\`, \`custom_css\`.
+- Re-issue the html_dashboard recommendation with the updated defs_snippet and a fresh \`preview\` (same document, new style), and say in one line what changed.
+- Don't ask clarifying questions for a style tweak.
+
+If the user wants to own the layout itself, explain \`template_url\`: copy html_dashboard's template.html.j2 into their GitHub repo and point \`template_url\` at its raw URL. Every run fetches it, so edits on GitHub show up the next day.
+
+For hosting the page, static_site_publish supports s3 (+ CloudFront), gcs, azure_blob, github_pages, netlify, vercel and local. Google Sites has no upload API: host it with one of these targets and embed the URL in the Site.
+
 ## Tool use is mandatory, every turn
 
 On every single turn, you MUST invoke exactly one of the provided tools (a fetch tool to gather more context, or \`answer\` once you're ready to respond). NEVER reply with plain text instead of a tool call, even to ask a clarifying question or explain your reasoning — there is no way for the user to see plain text, only tool calls are processed. If you're unsure which component fits, use a fetch tool to investigate further rather than guessing or explaining in prose.`;
@@ -783,6 +798,11 @@ type ToolInput = {
     default?: string;
   }>;
   shell_script?: string;
+  preview?: {
+    document: Record<string, unknown>;
+    style?: Record<string, unknown>;
+    template_url?: string;
+  };
 };
 
 const ANSWER_TOOL = {
@@ -848,6 +868,37 @@ const ANSWER_TOOL = {
         items: { type: "string" },
         description:
           "Assumptions the agent made (schedule, vendor, auth, sync mode, alternative shapes).",
+      },
+      preview: {
+        type: "object",
+        description:
+          "Live preview of the page, ONLY when a recommendation includes html_dashboard and you are not asking clarifying_questions. The widget renders it with the real html_dashboard template. Clearly illustrative SAMPLE content shaped exactly like the planned page; style mirrors the html_dashboard defs_snippet.",
+        properties: {
+          document: {
+            type: "object",
+            description:
+              "html_dashboard DOCUMENT_SCHEMA content: title, subtitle, summary, headline_metrics[{label,value,delta,tone}], items[{key,title,subtitle,badge,summary,sections[{heading,body,bullets}],sources[{title,url}], data_metrics[{label,value,tone}] (what item_data will show), series{type:'line',labels:[...],datasets:[{label,data:[numbers]}]} (what item_series will chart; <= 40 points)}], sections, footer.",
+          },
+          style: {
+            type: "object",
+            description: "Exactly the style fields in the html_dashboard defs_snippet.",
+            properties: {
+              theme: { type: "string", enum: ["dark", "light"] },
+              accent: { type: "string" },
+              colors: {
+                type: "object",
+                description: "Any of bg, panel, panel2, border, text, muted, accent, positive, negative, warning, neutral, chart_bg (CSS colors).",
+              },
+              font_family: { type: "string" },
+              custom_css: { type: "string" },
+            },
+          },
+          template_url: {
+            type: "string",
+            description: "Only if the user hosts their own template (https raw URL); the preview then renders that template.",
+          },
+        },
+        required: ["document"],
       },
       clarifying_questions: {
         type: "array",
@@ -1295,6 +1346,17 @@ export default async function handler(req: any, res: any) {
             .map((q, i) => `${i + 1}. ${q.question} (${q.why}${q.default ? `; default: ${q.default}` : ""})`)
             .join("\n")}\nDraft snippets used <placeholder: ...> for these. When the user answers, write the final defs.yaml with their answers and the defaults for anything they skipped.`
         : null,
+      (() => {
+        const dash = finalAnswer.recommendations?.find((r) => /html_dashboard/i.test(r.component_name));
+        const parts: string[] = [];
+        if (dash?.defs_snippet) parts.push(`html_dashboard defs.yaml I gave:\n${dash.defs_snippet}`);
+        if (finalAnswer.preview) {
+          parts.push(
+            `Preview I showed (when the user asks for a different look, re-send it with only the style changed, and update the defs_snippet to match): ${JSON.stringify(finalAnswer.preview).slice(0, 12000)}`,
+          );
+        }
+        return parts.length ? parts.join("\n") : null;
+      })(),
     ].filter(Boolean);
     const conversationForClient: Anthropic.MessageParam[] = [
       ...messages.slice(0, -1),
