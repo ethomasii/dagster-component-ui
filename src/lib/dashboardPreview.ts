@@ -7,6 +7,8 @@ export const DASHBOARD_TEMPLATE_URL =
   "https://raw.githubusercontent.com/eric-thomas-dagster/dagster-component-templates/main/assets/sinks/html_dashboard/template.html.j2";
 export const PDF_REPORT_TEMPLATE_URL =
   "https://raw.githubusercontent.com/eric-thomas-dagster/dagster-component-templates/main/assets/sinks/pdf_report/template.html.j2";
+export const STATIC_SITE_TEMPLATE_URL =
+  "https://raw.githubusercontent.com/eric-thomas-dagster/dagster-component-templates/main/assets/sinks/static_site/template.html.j2";
 
 export type DashboardPreviewStyle = {
   theme?: "dark" | "light" | "auto";
@@ -24,9 +26,15 @@ export type DashboardPreviewStyle = {
   page_size?: "LETTER" | "A4" | "LEGAL" | "TABLOID";
 };
 
+export type SiteType = "blog" | "directory" | "landing" | "changelog" | "map";
+
 export type DashboardPreview = {
-  /** Which component's template renders it: html_dashboard (default) or pdf_report (template: report). */
-  component?: "html_dashboard" | "pdf_report";
+  /** Which component's template renders it: html_dashboard (default), pdf_report (template: report) or static_site. */
+  component?: "html_dashboard" | "pdf_report" | "static_site";
+  /** static_site only: which kind of site, plus the site-level fields and the options from its defs_snippet. */
+  site_type?: SiteType;
+  site?: { title?: string; tagline?: string; intro?: string; page_title?: string; footer?: string; logo_url?: string; nav?: Array<{ label: string; href: string }> };
+  options?: { filters?: string[]; sort_by?: string[]; fields?: string[]; rank_by?: string; noun?: string; columns?: Record<string, string> };
   /** Sample dashboard document (html_dashboard DOCUMENT_SCHEMA, plus per-item data_metrics / series). */
   document: Record<string, unknown> & { items?: Array<Record<string, unknown>> };
   /** The same style values the html_dashboard defs_snippet uses. */
@@ -75,6 +83,7 @@ function makeEnv() {
   const env = new nunjucks.Environment(null, { autoescape: true });
   const safe = (s: string) => new nunjucks.runtime.SafeString(s);
   env.addFilter("rich", (v: unknown) => safe(rich(v)));
+  env.addFilter("md", (v: unknown) => safe(md(v)));
   env.addFilter("host", (u: unknown) => String(u).replace(/^https?:\/\/(www\.)?/, "").split("/")[0]);
   env.addFilter("json", (v: unknown) => safe(JSON.stringify(v).replace(/<\//g, "<\\/")));
   return env;
@@ -82,11 +91,13 @@ function makeEnv() {
 
 export function previewTemplateUrl(preview: DashboardPreview): string {
   if (preview.template_url) return preview.template_url;
+  if (preview.component === "static_site") return STATIC_SITE_TEMPLATE_URL;
   return preview.component === "pdf_report" ? PDF_REPORT_TEMPLATE_URL : DASHBOARD_TEMPLATE_URL;
 }
 
 /** Render either kind of preview with its component's template. */
 export function renderPreview(template: string, preview: DashboardPreview, now = new Date()): string {
+  if (preview.component === "static_site") return renderSitePreview(template, preview, now);
   return preview.component === "pdf_report"
     ? renderReportPreview(template, preview, now)
     : renderDashboardPreview(template, preview, now);
@@ -139,5 +150,218 @@ export function renderDashboardPreview(template: string, preview: DashboardPrevi
     history: [],
     preview_banner: "Preview with sample data — your pipeline fills in real data on every run",
   };
+  return makeEnv().renderString(template, ctx);
+}
+
+// ---------------------------------------------------------------------------------------------- static_site
+
+const inline = (text: string) =>
+  escapeHtml(text)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+|mailto:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])/g, "$1<em>$2</em>");
+
+/** Mirror of static_site's `md` filter: #/##/### headings, paragraphs, lists, > quotes, inline marks; all else escaped. */
+export function md(v: unknown): string {
+  if (v === null || v === undefined) return "";
+  const out: string[] = [];
+  let para: string[] = [];
+  let quote: string[] = [];
+  let list: "ul" | "ol" | null = null;
+  const flush = () => {
+    if (para.length) out.push(`<p>${para.map(inline).join("<br>")}</p>`);
+    if (quote.length) out.push(`<blockquote><p>${quote.map(inline).join("<br>")}</p></blockquote>`);
+    if (list) out.push(`</${list}>`);
+    para = [];
+    quote = [];
+    list = null;
+  };
+  for (const raw of String(v).replace(/\r\n/g, "\n").split("\n")) {
+    const line = raw.trimEnd();
+    if (!line.trim()) {
+      flush();
+      continue;
+    }
+    const h = /^(#{1,3})\s+(.*)$/.exec(line);
+    const ul = /^\s*[-*]\s+(.*)$/.exec(line);
+    const ol = /^\s*\d+[.)]\s+(.*)$/.exec(line);
+    const q = /^>\s?(.*)$/.exec(line);
+    if (h) {
+      flush();
+      const lvl = h[1].length + 1;
+      out.push(`<h${lvl}>${inline(h[2])}</h${lvl}>`);
+    } else if (ul || ol) {
+      const kind = ul ? "ul" : "ol";
+      if (para.length || quote.length || (list && list !== kind)) flush();
+      if (!list) {
+        out.push(`<${kind}>`);
+        list = kind;
+      }
+      out.push(`<li>${inline((ul || ol)![1])}</li>`);
+    } else if (q) {
+      if (para.length || list) flush();
+      quote.push(q[1]);
+    } else {
+      if (list || quote.length) flush();
+      para.push(line.trim());
+    }
+  }
+  flush();
+  return out.join("\n");
+}
+
+type Row = Record<string, unknown>;
+const blank = (v: unknown) => v === null || v === undefined || (typeof v === "string" && !v.trim()) || (typeof v === "number" && isNaN(v));
+const slug = (v: unknown) => String(v ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 70) || "item";
+const tagList = (v: unknown): string[] =>
+  blank(v) ? [] : Array.isArray(v) ? v.filter((t) => !blank(t)).map(String) : String(v).split(/[,;|]/).map((t) => t.trim()).filter(Boolean);
+const safeUrl = (v: unknown): string | undefined => {
+  if (blank(v)) return undefined;
+  const s = String(v).trim();
+  if (/^(https?:|mailto:|data:image\/)/i.test(s)) return s;
+  return s.split("/")[0].includes(":") ? undefined : s;
+};
+const fmt = (v: unknown): string => {
+  if (blank(v)) return "";
+  if (typeof v === "boolean") return v ? "Yes" : "No";
+  if (typeof v === "number") return Number.isInteger(v) ? v.toLocaleString("en-US") : v.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  return String(v);
+};
+const dateLabel = (v: unknown): string => {
+  if (blank(v)) return "";
+  const d = new Date(String(v).length === 10 ? `${v}T00:00:00` : String(v));
+  return isNaN(d.getTime()) ? String(v) : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+};
+const title = (k: string) => k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+
+/** Render one page of a static_site with its real template: the main page of each site type. */
+export function renderSitePreview(template: string, preview: DashboardPreview, now = new Date()): string {
+  const doc = (preview.document ?? {}) as Row;
+  const style = preview.style ?? {};
+  const site = preview.site ?? {};
+  const opt = preview.options ?? {};
+  const cols = opt.columns ?? {};
+  const get = (r: Row, f: string) => {
+    const v = r[cols[f] ?? f] ?? r[f];
+    return blank(v) ? undefined : v;
+  };
+  const list = (k: string) => (Array.isArray(doc[k]) ? (doc[k] as Row[]) : Array.isArray(doc.rows) ? (doc.rows as Row[]) : []);
+  const kind = preview.site_type ?? "landing";
+  const ctx: Record<string, unknown> = {
+    site: {
+      title: (doc.site_title as string) ?? site.title ?? "My site",
+      tagline: (doc.tagline as string) ?? site.tagline,
+      nav: site.nav ?? [],
+      footer: (doc.footer as string) ?? site.footer,
+      logo_url: safeUrl(site.logo_url),
+    },
+    page: { title: (doc.page_title as string) ?? site.page_title },
+    intro: (doc.intro as string) ?? site.intro,
+    theme: style.theme === "dark" || style.theme === "auto" ? style.theme : "light",
+    theme_toggle: Boolean(style.theme_toggle),
+    accent: style.accent ?? "#4f46e5",
+    colors: style.colors ?? {},
+    font_family: cssSafe(style.font_family),
+    custom_css: cssSafe(style.custom_css),
+    root: "",
+    generated_at: now.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+    preview_banner: "Preview with sample data: your pipeline fills in real data on every run",
+  };
+
+  if (kind === "blog") {
+    const posts = list("posts").map((r) => ({
+      title: String(get(r, "title") ?? "Untitled"),
+      href: "#",
+      date: get(r, "date"),
+      date_label: dateLabel(get(r, "date")),
+      author: get(r, "author"),
+      summary: get(r, "summary"),
+      image: safeUrl(get(r, "image")),
+      tags: tagList(get(r, "tags")),
+    }));
+    posts.sort((a, b) => String(b.date ?? "").localeCompare(String(a.date ?? "")));
+    Object.assign(ctx, { kind: "blog_index", posts });
+  } else if (kind === "directory") {
+    const rows = list("items");
+    let items = rows.map((r) => {
+      const fields = (opt.fields ?? []).filter((c) => !blank(r[c])).map((c) => ({ label: title(c), value: fmt(r[c]) }));
+      const tags = tagList(get(r, "tags"));
+      return {
+        title: String(get(r, "title") ?? "Untitled"),
+        subtitle: get(r, "subtitle"),
+        summary: get(r, "summary"),
+        image: safeUrl(get(r, "image")),
+        href: safeUrl(get(r, "url")),
+        badge: get(r, "badge"),
+        score_label: fmt(get(r, "score")),
+        tags,
+        fields,
+        rank: undefined as number | undefined,
+        facets: Object.fromEntries((opt.filters ?? []).map((f) => [slug(f), tagList(r[f]).join("|")])),
+        sort: Object.fromEntries((opt.sort_by ?? []).map((k) => [slug(k), blank(r[k]) ? "" : String(r[k])])),
+        search_text: [get(r, "title"), get(r, "subtitle"), get(r, "summary"), tags.join(" "), fields.map((f) => f.value).join(" ")]
+          .filter(Boolean).join(" ").toLowerCase(),
+        _rank: opt.rank_by ? Number(r[opt.rank_by]) : NaN,
+      };
+    });
+    if (opt.rank_by) {
+      items = [...items].sort((a, b) => (isNaN(b._rank) ? -Infinity : b._rank) - (isNaN(a._rank) ? -Infinity : a._rank));
+      items.forEach((it, i) => (it.rank = i + 1));
+    }
+    const filters = (opt.filters ?? [])
+      .map((f) => ({
+        key: slug(f),
+        label: title(f),
+        options: [...new Set(items.flatMap((it) => (it.facets[slug(f)] || "").split("|").filter(Boolean)))].sort(),
+      }))
+      .filter((f) => f.options.length);
+    const sort_options = (opt.sort_by ?? []).map((k) => ({ key: slug(k), label: title(k) }));
+    Object.assign(ctx, { kind: "directory", items, filters, sort_options, noun: opt.noun });
+  } else if (kind === "changelog") {
+    const byVer = new Map<string, Row & { changes: Row[] }>();
+    for (const e of Array.isArray(doc.entries) ? (doc.entries as Row[]) : []) {
+      byVer.set(String(e.version ?? e.title ?? byVer.size), { ...e, changes: Array.isArray(e.changes) ? (e.changes as Row[]) : [] });
+    }
+    for (const r of Array.isArray(doc.rows) ? (doc.rows as Row[]) : []) {
+      const v = String(get(r, "version") ?? "Unreleased");
+      if (!byVer.has(v)) byVer.set(v, { version: v, date: get(r, "date"), title: get(r, "title"), changes: [] });
+      const text = get(r, "text") ?? get(r, "summary");
+      if (text) byVer.get(v)!.changes.push({ type: String(get(r, "type") ?? "other").toLowerCase(), text });
+    }
+    const entries = [...byVer.values()]
+      .map((e) => ({
+        ...e,
+        date_label: dateLabel(e.date),
+        anchor: slug(e.version ?? e.title),
+        changes: e.changes.map((c) => ({ ...c, type: String(c.type ?? "other").toLowerCase() })),
+      }))
+      .sort((a, b) => String((b as Row).date ?? "").localeCompare(String((a as Row).date ?? "")));
+    Object.assign(ctx, { kind: "changelog", entries });
+  } else if (kind === "map") {
+    const points = list("points")
+      .map((r) => {
+        const lat = Number(get(r, "lat"));
+        const lon = Number(get(r, "lon"));
+        if (!isFinite(lat) || !isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+        const extra = (opt.fields ?? []).filter((c) => !blank(r[c])).map((c) => `${title(c)}: ${fmt(r[c])}`).join("; ");
+        const color = get(r, "color");
+        return {
+          title: String(get(r, "title") ?? "Untitled"),
+          subtitle: get(r, "subtitle"),
+          body: [get(r, "summary"), extra].filter(Boolean).join(" ") || undefined,
+          lat,
+          lon,
+          color: color && /^#[0-9a-fA-F]{3,8}$|^[a-z]+$/.test(String(color)) ? String(color) : undefined,
+        };
+      })
+      .filter(Boolean);
+    Object.assign(ctx, { kind: "map", points });
+  } else {
+    const d = { ...doc } as Row;
+    const form = d.form as Row | undefined;
+    if (form && form.action && !/^https:\/\//.test(String(form.action))) d.form = { ...form, action: undefined };
+    Object.assign(ctx, { kind: "landing", doc: d, page: { title: null } });
+  }
   return makeEnv().renderString(template, ctx);
 }

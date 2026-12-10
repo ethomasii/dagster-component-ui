@@ -1109,6 +1109,7 @@ function DashboardPreviewCard({
   const [html, setHtml] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const isReport = preview.component === "pdf_report";
+  const isSite = preview.component === "static_site";
 
   useEffect(() => {
     let cancelled = false;
@@ -1154,7 +1155,7 @@ function DashboardPreviewCard({
   return (
     <section className="dcc-fade-in">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <div style={sectionTitleStyle}>{isReport ? "PDF report preview (sample data)" : "Preview (sample data)"}</div>
+        <div style={sectionTitleStyle}>{isReport ? "PDF report preview (sample data)" : isSite ? "Website preview (sample data)" : "Preview (sample data)"}</div>
         {html && (
           <button
             type="button"
@@ -1181,12 +1182,12 @@ function DashboardPreviewCard({
         <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "6px 0 0" }}>Couldn't load the preview: {error}</p>
       ) : html ? (
         <iframe
-          title={isReport ? "PDF report preview" : "Dashboard preview"}
+          title={isReport ? "PDF report preview" : isSite ? "Website preview" : "Dashboard preview"}
           sandbox="allow-scripts allow-popups"
           srcDoc={html}
           style={{
             width: "100%",
-            height: isReport ? 560 : 460,
+            height: isReport || isSite ? 560 : 460,
             marginTop: 6,
             border: "1px solid var(--border)",
             borderRadius: 8,
@@ -1201,7 +1202,17 @@ function DashboardPreviewCard({
       {onAskRestyle && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 6, alignItems: "center" }}>
           <span style={{ fontSize: 11, color: "var(--text-muted)", marginRight: 2 }}>Change the look:</span>
-          {isReport ? (
+          {isSite ? (
+            <>
+              {chip("Dark theme", "Switch the site to the dark theme.")}
+              {chip("Light/dark switch", "Add a light/dark mode switch to the site.")}
+              {chip("Brand color…", "Use our brand color <hex> as the site's accent.")}
+              {chip("Serif font", "Use a serif font for the site.")}
+              {preview.site_type === "landing" && chip("Add a sign-up form", "Add a sign-up form to the landing page.")}
+              {preview.site_type === "directory" && chip("Rank the items", "Rank the items, highest first, like a leaderboard.")}
+              {preview.site_type === "directory" && chip("Add filters", "Add filter chips for the main categories.")}
+            </>
+          ) : isReport ? (
             <>
               {chip("Brand color…", "Use our brand color <hex> as the report's accent.")}
               {chip("Serif font", "Use a serif font for the report.")}

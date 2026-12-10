@@ -22,6 +22,8 @@ const LINKS: Array<[RegExp, string, string]> = [
   [/github/i, "GitHub", "https://github.com/signup"],
   [/vercel/i, "Vercel", "https://vercel.com/signup"],
   [/netlify/i, "Netlify", "https://app.netlify.com/signup"],
+  [/formspree/i, "Formspree (form endpoint)", "https://formspree.io/register"],
+  [/\btally\b/i, "Tally (forms)", "https://tally.so/signup"],
   [/dagster/i, "Dagster+", "https://dagster.cloud/signup"],
   [/alpaca/i, "Alpaca (paper trading is free)", "https://app.alpaca.markets/signup"],
   [/alpha ?vantage/i, "Alpha Vantage", "https://www.alphavantage.co/support/#api-key"],
