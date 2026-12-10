@@ -588,15 +588,28 @@ Always state assumptions (schedule cadence, target vendor, auth method, sync mod
 
 ## Deploying to Dagster+
 
-When the user asks to deploy (or the request says "deploy this to my Dagster+ org"), the \`shell_script\` scaffolds the project as above and then continues with these steps, in this order:
-1. \`git init -b main\`, then add, then commit.
-2. \`dg plus login\`. It opens a browser to sign in to their Dagster+ org; in CI or Codespaces, use \`dg plus config set --organization <org> --api-token "$DAGSTER_CLOUD_API_TOKEN"\` instead.
-3. \`dg plus deploy configure serverless --git-provider github\`. This writes the GitHub Actions workflow.
-4. \`gh repo create <owner>/<repo> --private --source . --push\`.
-5. \`dg plus create ci-api-token\`, then \`gh secret set DAGSTER_CLOUD_API_TOKEN\`. gh prompts for the value, so never put a token in the script.
-6. Push a branch and \`gh pr create --fill\` so the first deploy is a branch deployment the user can inspect before merging. Merging to main deploys to prod.
+When the user asks to deploy, the \`shell_script\` scaffolds the project as above, then runs the deploy steps. Write it so it fails early with a clear message, never halfway through:
 
-Use the repo and org the user gave; otherwise use \`<owner>/<repo>\` and \`<your-org>\` placeholders. Comment each step in one line. After the steps, list every env var the pipeline reads (API keys etc.). Say they're set in Dagster+ under Deployment → Environment variables, not in the repo. Say plainly that you haven't run the script: the user may need to fix things, but they'll have the code. Mention the steps run fine in a GitHub Codespace (gh is preinstalled and signed in), so nothing needs installing locally.
+0. **Preflight.** Put this before anything else:
+   - \`set -euo pipefail\`.
+   - A \`need <cmd> <how to get it>\` helper that checks git, uv and gh.
+   - \`gh auth status\`; if it fails, say to run \`gh auth login\`.
+   - If \`gh repo view <owner>/<repo>\` succeeds, stop: the repo already exists.
+   - In a comment block, list what the user needs: a Dagster+ org (Serverless needs a Serverless-enabled org, which a trial is); for Hybrid, a running agent and a container registry.
+1. \`git init -b main\`, then add, then commit.
+2. \`uv run dg plus login\`. It opens a browser. In CI or Codespaces, use \`uv run dg plus config set --organization <org> --api-token "$DAGSTER_CLOUD_API_TOKEN"\` instead.
+3. Generate the deploy configuration and GitHub Actions workflow:
+   - **Serverless** (default): \`uv run dg plus deploy configure serverless --git-provider github\`.
+   - **Hybrid**: \`uv run dg plus deploy configure hybrid --git-provider github\`, run interactively; it asks for the agent platform (k8s/ecs/docker) and the registry, and writes the Dockerfile, build.yaml and container_context.yaml. Don't invent flags. Then \`gh secret set REGISTRY_USERNAME\` and \`gh secret set REGISTRY_PASSWORD\`, plus \`gh variable set CONTAINER_REGISTRY --body <registry>\` if the generated workflow reads it.
+4. \`gh repo create <owner>/<repo> --private --source . --push\`.
+5. \`uv run dg plus create ci-api-token\`, then \`gh secret set DAGSTER_CLOUD_API_TOKEN\`. gh prompts for the value; never put a token in the script. Also \`gh variable set DAGSTER_CLOUD_ORGANIZATION --body <org>\`.
+6. Push a branch and \`gh pr create --fill\` so the first deploy is a branch deployment. Then \`gh run watch\`, so the user sees the Actions result.
+
+Use the repo, org and deployment type the user gave; otherwise use placeholders. Comment each step in one line.
+
+End with an echo'd checklist of every env var the pipeline reads (API keys etc.). Say they must be set in Dagster+ under Deployment → Environment variables, otherwise runs fail even after a green deploy.
+
+Say plainly that the script is untested. Mention that it runs fine in a GitHub Codespace, where gh is preinstalled and signed in.
 
 ## Clarify before prototyping
 
