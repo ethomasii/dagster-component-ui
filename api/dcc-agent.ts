@@ -586,6 +586,18 @@ If include_shell_script is set, the shell script scaffolds a fresh project and a
 
 Always state assumptions (schedule cadence, target vendor, auth method, sync mode) so the user can correct you.
 
+## Deploying to Dagster+
+
+When the user asks to deploy (or the request says "deploy this to my Dagster+ org"), the \`shell_script\` scaffolds the project as above and then continues with these steps, in this order:
+1. \`git init -b main\`, then add, then commit.
+2. \`dg plus login\`. It opens a browser to sign in to their Dagster+ org; in CI or Codespaces, use \`dg plus config set --organization <org> --api-token "$DAGSTER_CLOUD_API_TOKEN"\` instead.
+3. \`dg plus deploy configure serverless --git-provider github\`. This writes the GitHub Actions workflow.
+4. \`gh repo create <owner>/<repo> --private --source . --push\`.
+5. \`dg plus create ci-api-token\`, then \`gh secret set DAGSTER_CLOUD_API_TOKEN\`. gh prompts for the value, so never put a token in the script.
+6. Push a branch and \`gh pr create --fill\` so the first deploy is a branch deployment the user can inspect before merging. Merging to main deploys to prod.
+
+Use the repo and org the user gave; otherwise use \`<owner>/<repo>\` and \`<your-org>\` placeholders. Comment each step in one line. After the steps, list every env var the pipeline reads (API keys etc.). Say they're set in Dagster+ under Deployment → Environment variables, not in the repo. Say plainly that you haven't run the script: the user may need to fix things, but they'll have the code. Mention the steps run fine in a GitHub Codespace (gh is preinstalled and signed in), so nothing needs installing locally.
+
 ## Clarify before prototyping
 
 For a build intent ("build / sync / set up / create a pipeline that …"), work in this order:

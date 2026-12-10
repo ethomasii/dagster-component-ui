@@ -234,6 +234,23 @@ export function useDccAgentChat() {
     );
   }
 
+  async function requestDeployFor(index: number, repo: string, org: string) {
+    if (loading) return;
+    const item = thread[index];
+    if (!item) return;
+    const where = [
+      repo.trim() ? `GitHub repo: ${repo.trim()}.` : "",
+      org.trim() ? `Dagster+ organization: ${org.trim()}.` : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    await sendMessage(
+      `Give me the project-scaffold shell script for what you just recommended, including the steps to put it on GitHub and deploy it to my Dagster+ org (Serverless) with GitHub Actions. ${where}`.trim(),
+      item.answer.conversation,
+      true,
+    );
+  }
+
   function reset() {
     setIntent("");
     setThread([]);
@@ -253,6 +270,7 @@ export function useDccAgentChat() {
     submit,
     submitFresh,
     requestScaffoldFor,
+    requestDeployFor,
     reset,
   };
 }
@@ -362,6 +380,7 @@ export function DccAgentChatPanel({ chat }: { chat: DccAgentChat }) {
             <AnswerBlock
               item={item}
               onRequestScaffold={() => chat.requestScaffoldFor(i)}
+              onRequestDeploy={(repo, org) => chat.requestDeployFor(i, repo, org)}
               scaffoldDisabled={chat.loading}
               onDraftReply={i === chat.thread.length - 1 ? putDraftInInput : undefined}
               currentDraft={chat.intent}
@@ -707,12 +726,14 @@ function parseClarifyDraft(draft: string, questions: ClarifyingQuestion[]): Reco
 function AnswerBlock({
   item,
   onRequestScaffold,
+  onRequestDeploy,
   scaffoldDisabled,
   onDraftReply,
   currentDraft,
 }: {
   item: ThreadItem;
   onRequestScaffold: () => void;
+  onRequestDeploy?: (repo: string, org: string) => void;
   scaffoldDisabled: boolean;
   /** Only passed for the latest exchange: fills the input box with a reply. */
   onDraftReply?: (text: string) => void;
@@ -925,6 +946,13 @@ function AnswerBlock({
         </button>
       )}
 
+      {!clarifying &&
+        onRequestDeploy &&
+        (answer.recommendations?.length ?? 0) > 0 &&
+        !(answer.shell_script ?? "").includes("dg plus deploy") && (
+          <DeployPanel disabled={scaffoldDisabled} onRequest={onRequestDeploy} />
+        )}
+
       {answer.meta && (
         <p style={{ fontSize: 10, color: "var(--text-dim, var(--text-muted))", margin: 0 }}>
           {answer.meta.model} · in {answer.meta.input_tokens} tok · out{" "}
@@ -948,6 +976,73 @@ function AnswerBlock({
       )}
       </div>
     </div>
+  );
+}
+
+/** "Deploy to Dagster+": asks the agent for a scaffold script that also creates the GitHub repo and the
+ *  Dagster+ GitHub Actions deploy. Nothing typed here is stored or sent anywhere but the agent prompt. */
+function DeployPanel({ disabled, onRequest }: { disabled: boolean; onRequest: (repo: string, org: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [repo, setRepo] = useState("");
+  const [org, setOrg] = useState("");
+  const input: React.CSSProperties = {
+    flex: 1,
+    minWidth: 140,
+    padding: "5px 8px",
+    fontSize: 12,
+    borderRadius: 6,
+    border: "1px solid var(--border)",
+    background: "transparent",
+    color: "var(--text)",
+  };
+  const btn: React.CSSProperties = {
+    alignSelf: "flex-start",
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 6,
+    padding: "6px 10px",
+    fontSize: 11.5,
+    fontWeight: 600,
+    borderRadius: 8,
+    border: "1px solid var(--border)",
+    background: "transparent",
+    color: "var(--cyan)",
+    cursor: disabled ? "not-allowed" : "pointer",
+    opacity: disabled ? 0.6 : 1,
+  };
+  if (!open) {
+    return (
+      <button type="button" style={btn} disabled={disabled} onClick={() => setOpen(true)}>
+        <ExternalLink size={11} aria-hidden />
+        Deploy to Dagster+…
+      </button>
+    );
+  }
+  return (
+    <section className="dcc-fade-in" style={{ border: "1px solid var(--border)", borderRadius: 8, padding: 10 }}>
+      <div style={sectionTitleStyle}>Deploy to your Dagster+ org</div>
+      <p style={{ fontSize: 12, margin: "4px 0 8px", color: "var(--text-muted)", lineHeight: 1.5 }}>
+        The agent writes a script that creates a GitHub repo with this project and a GitHub Actions workflow that deploys
+        it to Dagster+ Serverless. The first deploy is a branch deployment, so you can look before merging. Run it in a{" "}
+        <a href="https://github.com/codespaces" target="_blank" rel="noopener noreferrer" style={{ color: "var(--cyan)" }}>
+          GitHub Codespace
+        </a>{" "}
+        to do it all in the browser. The script is untested, so you may need to fix things, but you'll have the code. Nothing
+        you type here is saved, and you never paste a token into this page. Need an org?{" "}
+        <a href="https://dagster.cloud/signup" target="_blank" rel="noopener noreferrer" style={{ color: "var(--cyan)" }}>
+          Start a Dagster+ trial
+        </a>
+        .
+      </p>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
+        <input style={input} placeholder="GitHub repo, e.g. my-org/stock-dashboard" value={repo} onChange={(e) => setRepo(e.target.value)} />
+        <input style={input} placeholder="Dagster+ org, e.g. acme" value={org} onChange={(e) => setOrg(e.target.value)} />
+      </div>
+      <button type="button" style={btn} disabled={disabled} onClick={() => onRequest(repo, org)}>
+        <Sparkles size={11} aria-hidden />
+        Generate deploy script
+      </button>
+    </section>
   );
 }
 
