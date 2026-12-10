@@ -323,6 +323,13 @@ const PLAYBOOKS: Playbook[] = [
     boost_components: ["market_data_ingestion", "technical_indicators", "tavily_ingestion"],
   },
   {
+    name: "media",
+    match: /\b(transcri(be|pt|ption)s?|podcasts?|narrat(e|ion)|voice ?over|text[- ]to[- ]speech|tts|audio (briefing|summary|version)|videos?|reels|shorts|tiktok|veo|sora)\b/i,
+    hint:
+      "Media: follow '### Audio, transcripts and video'. Transcripts -> audio_diarized_transcriber (+ extract step for summary/action items); generated audio -> script step + litellm_text_to_speech; generated video -> veo_video_generation (max_videos cost guard, 9:16 for social; Sora's API is shut down). Fill preview with component transcript, audio or video.",
+    boost_components: ["audio_diarized_transcriber", "litellm_audio_transcription", "litellm_text_to_speech", "cloud_text_to_speech_asset", "veo_video_generation", "gemini_image_generation", "video_audio_extract_asset"],
+  },
+  {
     name: "docs-chatbot",
     match: /chat ?bot|\b(slack|teams) bot\b|\bq ?& ?a bot\b|\bask (our|the) (docs|documentation|wiki|handbook)\b|answers? questions? (from|about|using) (our |the )?(docs|documentation|wiki|handbook|knowledge base|runbooks)|understands? (our |the )?(docs|documentation)|knowledge base|\brag\b/i,
     hint:
@@ -687,6 +694,12 @@ When a recommendation includes **pdf_report**, use \`template: report\` for anyt
 - Look changes work the same as for dashboards, and so does \`template_url\` for the user's own copy of pdf_report's template.html.j2 on GitHub.
 - Emailing the PDF: add smtp_send_asset.
 
+### Audio, transcripts and video
+
+- **Transcripts** (calls, meetings, podcasts, support recordings): audio_diarized_transcriber (who spoke when) or audio_transcriber / litellm_audio_transcription / speech_to_text_asset, then an agentic_pipeline \`op: extract\` step for summary, action items and topics; deliver via Slack, email, Notion or a warehouse table. Recordings from video: video_audio_extract_asset first. Preview: \`component: "transcript"\`.
+- **Generated audio** (podcast, narration, audio briefing): an LLM step writes the script -> litellm_text_to_speech (OpenAI, ElevenLabs via LiteLLM...) or cloud_text_to_speech_asset (Google). Preview: \`component: "audio"\` with the sample script; its play button uses the browser's voice, so say the real voice comes from the provider.
+- **Generated video**: veo_video_generation (Google Veo; text-to-video, or image-to-video from gemini_image_generation stills). Set \`aspect_ratio: "9:16"\` for Reels/Shorts. It bills per second: keep \`max_videos\` small, mention \`dry_run\`, and put the cost note in assumptions. OpenAI Sora's API was shut down in September 2026; never recommend it. Narration: a TTS step; joining clips + audio is a downstream ffmpeg step. Preview: \`component: "video"\`, a storyboard of the per-clip prompts.
+
 ### Chat bots over docs or a knowledge base
 
 When the user wants a bot that answers questions from documentation, a wiki, a help center or other text ("a chatbot that understands our docs", "Slack bot for our runbooks", "ask our handbook in Teams"), build the same chain as the docs_chatbot quickstart (fetch_walkthrough is not needed; its README is at https://raw.githubusercontent.com/eric-thomas-dagster/dagster-component-templates/main/quickstarts/docs_chatbot/README.md):
@@ -973,9 +986,9 @@ const ANSWER_TOOL = {
       preview: {
         type: "object",
         description:
-          "Live preview, ONLY when a recommendation includes html_dashboard, pdf_report with template: report, static_site, or a chat bot (component: chatbot), and you are not asking clarifying_questions. The widget renders it with that component's real template. Clearly illustrative SAMPLE content shaped exactly like the planned page or report; style mirrors the defs_snippet.",
+          "Live preview, ONLY when a recommendation includes html_dashboard, pdf_report with template: report, static_site, a chat bot (component: chatbot), transcripts (transcript), generated audio (audio) or generated video (video), and you are not asking clarifying_questions. The widget renders it with that component's real template. Clearly illustrative SAMPLE content shaped exactly like the planned page or report; style mirrors the defs_snippet.",
         properties: {
-          component: { type: "string", enum: ["html_dashboard", "pdf_report", "static_site", "chatbot"], description: "Which component this previews (default html_dashboard). chatbot: a Slack/Teams bot's sample thread." },
+          component: { type: "string", enum: ["html_dashboard", "pdf_report", "static_site", "chatbot", "transcript", "audio", "video"], description: "Which component this previews (default html_dashboard). chatbot: a Slack/Teams bot's sample thread. transcript / audio / video: see document." },
           site_type: { type: "string", enum: ["blog", "directory", "landing", "changelog", "map"], description: "static_site only: the site_type in the defs_snippet." },
           site: {
             type: "object",
@@ -1005,7 +1018,7 @@ const ANSWER_TOOL = {
           document: {
             type: "object",
             description:
-              "chatbot: {platform:'slack'|'teams', bot_name, channel, messages:[{from:'user'|'bot', name, text, sources:[{title,url}]}]}: 2-3 realistic user questions and the bot's cited answers in Slack formatting (*bold*, `code`, ```blocks```, <url|title>), using only real page URLs you know exist. static_site: blog {posts:[{title,date,author,summary,image,tags}]}; directory {items:[sample upstream rows, with the real column names]}; landing {hero{eyebrow,headline,subhead,cta{label,href},secondary},stats[{value,label}],features_title,features[{icon,title,body}],sections[{heading,body}],testimonials[{quote,name,role}],form{title,intro,action,submit_label,note,fields[{name,label,type,options,required}]},faq[{q,a}],cta{headline,body,label,href}}; changelog {entries:[{version,date,title,changes:[{type,text}]}]}; map {points:[{title,subtitle,summary,lat,lon,color}]}. 3-6 entries; use https://images.unsplash.com photo URLs only if you know real ones, else omit images. pdf_report: title, subtitle, summary, metrics[{label,value,delta,tone}], sections[{heading,body,bullets,table{columns,rows},sources,page_break}], tables[{title,columns,rows}] (a few sample rows of the upstream DataFrame), footer. html_dashboard: DOCUMENT_SCHEMA content: title, subtitle, summary, headline_metrics[{label,value,delta,tone}], items[{key,title,subtitle,badge,summary,sections[{heading,body,bullets}],sources[{title,url}], data_metrics[{label,value,tone}] (what item_data will show), series{type:'line',labels:[...],datasets:[{label,data:[numbers]}]} (what item_series will chart; <= 40 points)}], sections, footer.",
+              "transcript: {title, date, duration, summary, action_items:[...], topics:[...], segments:[{speaker, start_seconds, text}]} (6-10 segments). audio: {show, episode, title, duration, voice, provider, summary, segments:[{speaker, start_seconds, text}]} (the script, 4-8 lines). video: {title, aspect_ratio:'16:9'|'9:16', model, scenes:[{seconds, prompt, narration, caption}]} (the per-clip Veo prompts, 3-5 scenes). chatbot: {platform:'slack'|'teams', bot_name, channel, messages:[{from:'user'|'bot', name, text, sources:[{title,url}]}]}: 2-3 realistic user questions and the bot's cited answers in Slack formatting (*bold*, `code`, ```blocks```, <url|title>), using only real page URLs you know exist. static_site: blog {posts:[{title,date,author,summary,image,tags}]}; directory {items:[sample upstream rows, with the real column names]}; landing {hero{eyebrow,headline,subhead,cta{label,href},secondary},stats[{value,label}],features_title,features[{icon,title,body}],sections[{heading,body}],testimonials[{quote,name,role}],form{title,intro,action,submit_label,note,fields[{name,label,type,options,required}]},faq[{q,a}],cta{headline,body,label,href}}; changelog {entries:[{version,date,title,changes:[{type,text}]}]}; map {points:[{title,subtitle,summary,lat,lon,color}]}. 3-6 entries; use https://images.unsplash.com photo URLs only if you know real ones, else omit images. pdf_report: title, subtitle, summary, metrics[{label,value,delta,tone}], sections[{heading,body,bullets,table{columns,rows},sources,page_break}], tables[{title,columns,rows}] (a few sample rows of the upstream DataFrame), footer. html_dashboard: DOCUMENT_SCHEMA content: title, subtitle, summary, headline_metrics[{label,value,delta,tone}], items[{key,title,subtitle,badge,summary,sections[{heading,body,bullets}],sources[{title,url}], data_metrics[{label,value,tone}] (what item_data will show), series{type:'line',labels:[...],datasets:[{label,data:[numbers]}]} (what item_series will chart; <= 40 points)}], sections, footer.",
           },
           style: {
             type: "object",

@@ -30,7 +30,7 @@ export type SiteType = "blog" | "directory" | "landing" | "changelog" | "map";
 
 export type DashboardPreview = {
   /** Which component's template renders it: html_dashboard (default), pdf_report (template: report) or static_site. */
-  component?: "html_dashboard" | "pdf_report" | "static_site" | "chatbot";
+  component?: "html_dashboard" | "pdf_report" | "static_site" | "chatbot" | "transcript" | "audio" | "video";
   /** static_site only: which kind of site, plus the site-level fields and the options from its defs_snippet. */
   site_type?: SiteType;
   site?: { title?: string; tagline?: string; intro?: string; page_title?: string; footer?: string; logo_url?: string; nav?: Array<{ label: string; href: string }> };
@@ -98,6 +98,9 @@ export function previewTemplateUrl(preview: DashboardPreview): string {
 /** Render either kind of preview with its component's template. */
 export function renderPreview(template: string, preview: DashboardPreview, now = new Date()): string {
   if (preview.component === "chatbot") return renderChatPreview(preview);
+  if (preview.component === "transcript") return renderTranscriptPreview(preview);
+  if (preview.component === "audio") return renderAudioPreview(preview);
+  if (preview.component === "video") return renderVideoPreview(preview);
   if (preview.component === "static_site") return renderSitePreview(template, preview, now);
   return preview.component === "pdf_report"
     ? renderReportPreview(template, preview, now)
@@ -421,4 +424,98 @@ pre{background:#f8f8f8;border:1px solid #e0e0e0;border-radius:6px;padding:8px 10
 </style></head><body><div class="banner">Preview with sample questions: the real bot answers from your indexed docs</div>
 <div class="head">${teams ? "" : "#"}${channel} <span class="sub">${teams ? "Microsoft Teams" : "Slack"} · @${bot}</span></div>
 <div class="thread">${msgs.join("\n") || '<p style="color:#616061">No sample messages.</p>'}</div></body></html>`;
+}
+
+// ---------------------------------------------------------------------------------------------- media (transcript / audio / video)
+
+const isLocalOnly = (p: DashboardPreview) => ["chatbot", "transcript", "audio", "video"].includes(p.component ?? "");
+export { isLocalOnly as previewIsLocal };
+
+const clock = (v: unknown) => {
+  const n = Number(v);
+  if (!isFinite(n) || n < 0) return blank(v) ? "" : String(v);
+  const h = Math.floor(n / 3600), m = Math.floor((n % 3600) / 60), s = Math.floor(n % 60);
+  return (h ? `${h}:${String(m).padStart(2, "0")}` : `${m}`) + `:${String(s).padStart(2, "0")}`;
+};
+const mediaAccent = (p: DashboardPreview, d: string) =>
+  p.style?.accent && /^#[0-9a-fA-F]{3,8}$/.test(p.style.accent) ? p.style.accent : d;
+const SPEAKER_COLORS = ["#4f46e5", "#0f766e", "#b45309", "#be185d", "#0369a1", "#4d7c0f"];
+
+function mediaPage(title: string, banner: string, accent: string, body: string, script = ""): string {
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.6 Inter,-apple-system,"Segoe UI",sans-serif;color:#0f172a;background:#f8fafc}
+.banner{background:#f59e0b;color:#111;text-align:center;font:600 12px/1.4 sans-serif;padding:6px}
+.wrap{max-width:860px;margin:0 auto;padding:22px}h1{font-size:24px;letter-spacing:-.02em;margin:0 0 4px}
+.meta{color:#64748b;font-size:13px}.card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:16px 18px;margin-top:14px}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:${accent};margin:0 0 8px}
+ul{margin:0;padding-left:20px}li{margin:4px 0}.pill{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px;margin:2px 4px 2px 0;color:#fff}
+.seg{display:grid;grid-template-columns:62px 1fr;gap:10px;padding:8px 0;border-top:1px solid #f1f5f9}.seg:first-child{border-top:0}
+.ts{color:#94a3b8;font:12px/1.9 ui-monospace,monospace}.who{font-weight:700;font-size:13px}
+.btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:10px 16px;font:600 14px sans-serif;color:#fff;background:${accent};cursor:pointer}
+.note{color:#64748b;font-size:12px;margin-top:6px}
+</style></head><body><div class="banner">${escapeHtml(banner)}</div><div class="wrap">${body}</div>${script}</body></html>`;
+}
+
+/** What audio_diarized_transcriber (+ an LLM summary step) produces: speakers, timestamped segments, summary, action items. */
+export function renderTranscriptPreview(preview: DashboardPreview): string {
+  const d = (preview.document ?? {}) as Row;
+  const accent = mediaAccent(preview, "#4f46e5");
+  const segs = Array.isArray(d.segments) ? (d.segments as Row[]) : [];
+  const speakers = [...new Set(segs.map((s) => String(s.speaker ?? "Speaker")))];
+  const color = (sp: unknown) => SPEAKER_COLORS[Math.max(0, speakers.indexOf(String(sp ?? "Speaker"))) % SPEAKER_COLORS.length];
+  const list = (k: string) => (Array.isArray(d[k]) ? (d[k] as unknown[]) : []);
+  const body = `<h1>${escapeHtml(d.title ?? "Transcript")}</h1>
+<div class="meta">${[d.date, d.duration && `${escapeHtml(d.duration)}`, speakers.length && `${speakers.length} speakers`].filter(Boolean).map((x) => escapeHtml(x)).join(" · ")}</div>
+<div style="margin-top:8px">${speakers.map((s) => `<span class="pill" style="background:${color(s)}">${escapeHtml(s)}</span>`).join("")}</div>
+${d.summary ? `<div class="card"><h2>Summary</h2><div>${rich(d.summary)}</div></div>` : ""}
+${list("action_items").length ? `<div class="card"><h2>Action items</h2><ul>${list("action_items").map((a) => `<li>${rich(a)}</li>`).join("")}</ul></div>` : ""}
+${list("topics").length ? `<div class="card"><h2>Topics</h2>${list("topics").map((t) => `<span class="pill" style="background:#64748b">${escapeHtml(t)}</span>`).join("")}</div>` : ""}
+<div class="card"><h2>Transcript</h2>${segs
+    .map((s) => `<div class="seg"><div class="ts">${clock(s.start_seconds ?? s.start)}</div><div><div class="who" style="color:${color(s.speaker)}">${escapeHtml(s.speaker ?? "Speaker")}</div>${escapeHtml(s.text ?? "")}</div></div>`)
+    .join("") || '<div class="meta">No segments.</div>'}</div>`;
+  return mediaPage(String(d.title ?? "Transcript"), "Preview with a sample transcript: your pipeline transcribes the real recordings", accent, body);
+}
+
+/** A podcast / narration episode (litellm_text_to_speech, cloud_text_to_speech_asset): player + script. The play
+ *  button reads the script with the BROWSER's built-in voice, which is not the provider's voice. */
+export function renderAudioPreview(preview: DashboardPreview): string {
+  const d = (preview.document ?? {}) as Row;
+  const accent = mediaAccent(preview, "#0f766e");
+  const segs = Array.isArray(d.segments) ? (d.segments as Row[]) : d.script ? [{ speaker: d.voice ?? "Narrator", text: d.script }] : [];
+  const lines = segs.map((s) => String(s.text ?? ""));
+  const body = `<div style="display:flex;gap:16px;align-items:center">
+<div style="width:92px;height:92px;border-radius:16px;background:linear-gradient(135deg,${accent},#0f172a);flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-size:34px">&#127897;</div>
+<div><div class="meta">${escapeHtml(d.show ?? "Podcast")}${d.episode ? ` · ${escapeHtml(d.episode)}` : ""}</div><h1>${escapeHtml(d.title ?? "Episode")}</h1>
+<div class="meta">${[d.duration, d.voice && `Voice: ${d.voice}`, d.provider].filter(Boolean).map((x) => escapeHtml(x)).join(" · ")}</div></div></div>
+<div class="card"><button class="btn" id="play" type="button">&#9654; Play sample</button>
+<div class="note">Plays the script with your browser's built-in voice so you can hear the pacing. The real episode uses ${escapeHtml(d.provider ?? "your text-to-speech provider")}'s voice.</div></div>
+${d.summary ? `<div class="card"><h2>Show notes</h2><div>${rich(d.summary)}</div></div>` : ""}
+<div class="card"><h2>Script</h2>${segs.map((s) => `<div class="seg"><div class="ts">${clock(s.start_seconds ?? s.start)}</div><div>${s.speaker ? `<div class="who">${escapeHtml(s.speaker)}</div>` : ""}${escapeHtml(s.text ?? "")}</div></div>`).join("")}</div>`;
+  const script = `<script>(function(){var b=document.getElementById("play"),t=${JSON.stringify(lines).replace(/<\//g, "<\\/")},on=false;
+if(!("speechSynthesis" in window)){b.disabled=true;b.textContent="Audio playback isn't available in this browser";return}
+b.addEventListener("click",function(){if(on){speechSynthesis.cancel();on=false;b.innerHTML="&#9654; Play sample";return}
+on=true;b.innerHTML="&#9632; Stop";t.forEach(function(x,i){var u=new SpeechSynthesisUtterance(x);u.rate=1.02;if(i===t.length-1)u.onend=function(){on=false;b.innerHTML="&#9654; Play sample"};speechSynthesis.speak(u)})})})();</script>`;
+  return mediaPage(String(d.title ?? "Episode"), "Preview with a sample script: your pipeline generates the real audio", accent, body, script);
+}
+
+/** A storyboard of what veo_video_generation will be asked for: one card per clip (prompt, length, narration). */
+export function renderVideoPreview(preview: DashboardPreview): string {
+  const d = (preview.document ?? {}) as Row;
+  const accent = mediaAccent(preview, "#be185d");
+  const portrait = String(d.aspect_ratio ?? "16:9") === "9:16";
+  const scenes = Array.isArray(d.scenes) ? (d.scenes as Row[]) : [];
+  const total = scenes.reduce((n, s) => n + (Number(s.seconds) || 0), 0);
+  const body = `<h1>${escapeHtml(d.title ?? "Video storyboard")}</h1>
+<div class="meta">${[`${scenes.length} clip${scenes.length === 1 ? "" : "s"}`, total && `${total}s total`, d.aspect_ratio ?? "16:9", d.model].filter(Boolean).map((x) => escapeHtml(x)).join(" · ")}</div>
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(${portrait ? 170 : 240}px,1fr));gap:14px;margin-top:14px">${scenes
+    .map(
+      (s, i) => `<div class="card" style="margin:0;padding:0;overflow:hidden">
+<div style="aspect-ratio:${portrait ? "9/16" : "16/9"};background:linear-gradient(135deg,#0f172a,${accent});color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:10px 12px">
+<div style="font:700 12px sans-serif;opacity:.85">CLIP ${i + 1}${s.seconds ? ` · ${escapeHtml(s.seconds)}s` : ""}</div>
+<div style="font-size:13px;line-height:1.45">${escapeHtml(s.prompt ?? "")}</div></div>
+<div style="padding:10px 12px">${s.narration ? `<div class="who">Narration</div><div style="font-size:13.5px">${escapeHtml(s.narration)}</div>` : ""}${s.caption ? `<div class="note">Caption: ${escapeHtml(s.caption)}</div>` : ""}</div></div>`,
+    )
+    .join("")}</div>
+<div class="note" style="margin-top:12px">A storyboard, not rendered video: each card is the prompt veo_video_generation sends for one clip. Generating video is billed per second, so check the prompts here first (or run once with dry_run: true).</div>`;
+  return mediaPage(String(d.title ?? "Storyboard"), "Storyboard preview: your pipeline generates the real clips", accent, body);
 }
