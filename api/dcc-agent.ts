@@ -623,7 +623,11 @@ When a recommendation includes **html_dashboard** (and you are not asking clarif
 When the user asks for a different look ("navy background", "lighter", "use our brand orange", "serif font", "rounder cards"), change the style fields rather than the components:
 - \`theme\`, \`accent\`, \`colors\` (bg, panel, panel2, border, text, muted, accent, positive, negative, warning, neutral, chart_bg), \`font_family\`, \`custom_css\`.
 - Re-issue the html_dashboard recommendation with the updated defs_snippet and a fresh \`preview\` (same document, new style), and say in one line what changed.
+- Light/dark: \`theme: auto\` follows the visitor's system setting; \`theme_toggle: true\` adds a Theme switch to the page (saved per browser); \`alt_colors\` sets the other mode's colors. A "light/dark mode selector" is this, not a custom template.
+- Arrangement: \`layout: grid\` (default, wraps), \`columns\` (all items side by side in one row), \`stack\` (one full-width card per item, chart left and sections right). Section order and section names come from the extract step's prompt/output_schema, so reorder or rename sections there.
+- Only when no option covers it (a new widget, a different page structure) suggest \`custom_css\` or the user's own template via \`template_url\`.
 - Don't ask clarifying questions for a style tweak.
+- The preview isn't stock-specific: use it for any html_dashboard page (sales KPIs, incident reports, research digests, ops status), with sample content shaped like that page.
 
 If the user wants to own the layout itself, explain \`template_url\`: copy html_dashboard's template.html.j2 into their GitHub repo and point \`template_url\` at its raw URL. Every run fetches it, so edits on GitHub show up the next day.
 
@@ -799,6 +803,7 @@ type ToolInput = {
     default?: string;
   }>;
   shell_script?: string;
+  accounts_needed?: Array<{ service: string; why?: string; env_var?: string; free_tier?: boolean; signup_url?: string }>;
   preview?: {
     document: Record<string, unknown>;
     style?: Record<string, unknown>;
@@ -870,6 +875,23 @@ const ANSWER_TOOL = {
         description:
           "Assumptions the agent made (schedule, vendor, auth, sync mode, alternative shapes).",
       },
+      accounts_needed: {
+        type: "array",
+        maxItems: 8,
+        description:
+          "Third-party accounts or API keys the user needs before this pipeline can run (e.g. Tavily, Anthropic, Alpaca, GitHub, Vercel, Slack app). Include it whenever recommendations use an external service, INCLUDING when you ask clarifying questions, so the user can sign up while answering. Skip services that need no account (yfinance, local files).",
+        items: {
+          type: "object",
+          properties: {
+            service: { type: "string", description: "Vendor name, e.g. 'Tavily'." },
+            why: { type: "string", description: "One short clause: what it's used for." },
+            env_var: { type: "string", description: "Env var the YAML reads the key from." },
+            free_tier: { type: "boolean", description: "Only if you're sure there is a free tier or trial." },
+            signup_url: { type: "string", description: "Only for less common vendors; well-known ones are looked up by the UI." },
+          },
+          required: ["service"],
+        },
+      },
       preview: {
         type: "object",
         description:
@@ -884,7 +906,10 @@ const ANSWER_TOOL = {
             type: "object",
             description: "Exactly the style fields in the html_dashboard defs_snippet.",
             properties: {
-              theme: { type: "string", enum: ["dark", "light"] },
+              theme: { type: "string", enum: ["dark", "light", "auto"] },
+              theme_toggle: { type: "boolean" },
+              alt_colors: { type: "object", description: "Colors for the other mode (same keys as colors)." },
+              layout: { type: "string", enum: ["grid", "columns", "stack"] },
               accent: { type: "string" },
               colors: {
                 type: "object",
