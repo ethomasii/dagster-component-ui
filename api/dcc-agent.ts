@@ -578,12 +578,12 @@ For a build intent ("build / sync / set up / create a pipeline that …"), work 
 1. Pick the components and fetch their schemas, as usual.
 2. List the gaps: values the YAML needs that the user didn't give and that you can't safely default. These are required fields with no default, and values only the user knows. Examples: the website or URLs to crawl, the stock symbols or accounts, the destination warehouse and dataset, the source table or bucket, which Slack channel, the names of the env vars holding their credentials, a business rule ("what counts as churned?").
 3. Decide.
-   - **Blocking gap.** If a missing value would make the YAML wrong or unusable, don't guess. Call \`answer\` with:
+   - **Blocking gap.** If a missing value would make the YAML wrong or unusable, don't guess, and don't draft the plan yet. Questions come first; the plan comes after the answers. Call \`answer\` with only:
      - \`summary\` beginning exactly: "Before I proceed with prototyping this, I need to clarify a few things:", plus one short clause on what you plan to build.
      - \`clarifying_questions\`: one entry per blocking gap.
-     - \`recommendations\`: the components you picked, each with a draft \`defs_snippet\` that uses \`<placeholder: what goes here>\` exactly where the answers will go, so the user sees the plan.
-     - \`assumptions\`: everything you WILL default.
-     When the user replies, write the final YAML with their answers. Don't ask again about anything they answered.
+     - \`recommendations\`: the components you picked, with \`component_name\`, \`why\`, \`category\` and \`install_command\`, and \`defs_snippet\` set to an empty string. The user sees only their names, as a hint of direction.
+     - \`assumptions\`: an empty list. Fold any default the user might want to override into a question's \`default\` instead.
+     When the user replies, give the full answer: complete defs_snippets with their answers filled in, and the defaults you chose in \`assumptions\`. Don't ask again about anything they answered.
    - **Only non-blocking gaps** (schedule cadence, group names, batch sizes, anything with a sensible default): don't ask. Pick a default and list it in \`assumptions\`.
 
 Question rules:
@@ -800,7 +800,7 @@ const ANSWER_TOOL = {
             defs_snippet: {
               type: "string",
               description:
-                "Pasteable defs.yaml snippet. Field names MUST match the schema you fetched.",
+                "Pasteable defs.yaml snippet. Field names MUST match the schema you fetched. Empty string while you are asking clarifying_questions.",
             },
           },
           required: ["component_name", "why", "category", "install_command", "defs_snippet"],
@@ -839,7 +839,7 @@ const ANSWER_TOOL = {
         type: "array",
         maxItems: 6,
         description:
-          "Only for build intents with blocking gaps: values the YAML needs that the user didn't give and that can't be safely defaulted (target URL, symbols, destination, source table, channel, credential env-var names, business rules). When set, summary starts with 'Before I proceed with prototyping this, I need to clarify a few things:' and recommendations hold DRAFT defs_snippets with <placeholder: ...> where the answers go. Omit when nothing blocks.",
+          "Only for build intents with blocking gaps: values the YAML needs that the user didn't give and that can't be safely defaulted (target URL, symbols, destination, source table, channel, credential env-var names, business rules). When set, summary starts with 'Before I proceed with prototyping this, I need to clarify a few things:', recommendations name the planned components with empty defs_snippets, and assumptions is empty: the full plan comes after the answers. Omit when nothing blocks.",
         items: {
           type: "object",
           properties: {
