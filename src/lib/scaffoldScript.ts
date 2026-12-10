@@ -25,11 +25,12 @@ function componentId(rec: ScaffoldRec): string {
   return m?.[1] ?? rec.component_id ?? rec.component_name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
 }
 
-function installLine(rec: ScaffoldRec): string {
-  const cmd = rec.install_command.trim();
-  if (/^dagster-component\s+add\s/.test(cmd)) return `${CLI} ${cmd}`;
-  if (/dagster-component\s+add\s/.test(cmd)) return cmd;
-  return `${CLI} dagster-component add ${componentId(rec)}`;
+/** One install line per component. The agent sometimes chains several ("dagster-component add a && dagster-component
+ *  add b"): each part gets the uvx prefix, or only the first would run. */
+function installLines(rec: ScaffoldRec): string[] {
+  const parts = rec.install_command.split(/&&|;|\n/).map((c) => c.trim()).filter(Boolean);
+  const ids = parts.map((c) => /dagster-component\s+add\s+([\w.@-]+)/.exec(c)?.[1]).filter((x): x is string => Boolean(x));
+  return (ids.length ? ids : [componentId(rec)]).map((id) => `${CLI} dagster-component add ${id}`);
 }
 
 /** Env vars the YAML reads (`*_env_var: NAME`, `${NAME}`, `env: NAME`), for the closing checklist. */
@@ -53,7 +54,7 @@ function scaffoldBody(recs: ScaffoldRec[], pkg: string): { lines: string[]; vars
     `cd ${pkg}`,
     "",
     "# 1. Install each component (copies the template into components/ and adds its pip dependencies)",
-    ...recs.map(installLine),
+    ...[...new Set(recs.flatMap(installLines))],
   ];
   const withYaml = recs.filter((r) => r.defs_snippet.trim());
   if (withYaml.length) {
