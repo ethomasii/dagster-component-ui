@@ -378,7 +378,7 @@ export function renderChatPreview(preview: DashboardPreview): string {
   const doc = (preview.document ?? {}) as Row;
   const teams = String(doc.platform ?? "slack").toLowerCase() === "teams";
   const bot = escapeHtml(doc.bot_name ?? "docs-bot");
-  const channel = escapeHtml(doc.channel ?? (teams ? "General" : "ask-dagster"));
+  const channel = escapeHtml(String(doc.channel ?? (teams ? "General" : "ask-dagster")).replace(/^#+/, ""));
   const accent = (preview.style?.accent && /^#[0-9a-fA-F]{3,8}$/.test(preview.style.accent) ? preview.style.accent : teams ? "#5b5fc7" : "#4f46e5");
   const fmtMsg = (t: unknown) =>
     escapeHtml(t ?? "")
