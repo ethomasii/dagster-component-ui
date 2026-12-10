@@ -322,6 +322,13 @@ const PLAYBOOKS: Playbook[] = [
       "Stock chain without custom Python: market_data_ingestion (yfinance needs no key; lookback_days >= 120) -> technical_indicators (output: latest, chart_dir for one PNG chart per symbol) -> tavily_ingestion (query_template '{symbol} stock news analyst ratings price target sentiment', carry_columns [symbol, close, change_pct, signal, patterns], topic finance) -> agentic_pipeline. Analyst ratings and social sentiment come from Tavily's web results; say so in assumptions. Include a not-financial-advice disclaimer.",
     boost_components: ["market_data_ingestion", "technical_indicators", "tavily_ingestion"],
   },
+  {
+    name: "static-website",
+    match: /\b(blog|newsletter|articles?|directory|catalog(ue)?|listings?|leaderboard|hot or not|landing page|registration|sign[- ]?up (page|form)|changelog|release notes|map (site|page|website)|website|web ?site)\b/i,
+    hint:
+      "If the user wants a website that is NOT a KPI/insights dashboard (blog or newsletter, directory/catalog/leaderboard, landing page with a sign-up or registration form, changelog, map of places), use static_site with the matching site_type -> static_site_publish to host it -> cron_schedule. Rows from a DataFrame (map names with columns); words from an agentic_pipeline op: extract step as content_asset_key. Forms post to an https form endpoint the user owns (Formspree, Tally...), never to Dagster. Fill preview with component static_site.",
+    boost_components: ["static_site", "static_site_publish", "agentic_pipeline", "cron_schedule"],
+  },
 ];
 
 function matchPlaybooks(intent: string): Playbook[] {
@@ -664,6 +671,16 @@ When a recommendation includes **pdf_report**, use \`template: report\` for anyt
 - Look changes work the same as for dashboards, and so does \`template_url\` for the user's own copy of pdf_report's template.html.j2 on GitHub.
 - Emailing the PDF: add smtp_send_asset.
 
+### Websites that aren't dashboards (static_site)
+
+Use **static_site** (not html_dashboard) when the user wants a blog / newsletter / articles, a directory / catalog / listings finder / leaderboard ("Hot or Not", ranked lists), a landing page (event, camp or product, often with a sign-up or registration form), a changelog / release notes, or a map of places. Pick \`site_type\`: blog, directory, landing, changelog or map. KPI and insights pages with charts stay html_dashboard.
+- Rows come from \`upstream_asset_key\` (rename columns with \`columns: {title: name, image: photo_url, lat: latitude, ...}\`). Words come from an agentic_pipeline \`op: extract\` step wired as \`content_asset_key\` (landing pages always; blog posts written by the model). The model never writes HTML.
+- directory: \`filters\` (chip columns), \`sort_by\`, \`fields\` (label/value on each card), \`rank_by\` for leaderboards, \`detail_pages: true\` for a page per item, \`noun\`. blog: \`keep_posts\` keeps earlier posts listed (output_dir must persist between runs). map: lat/lon columns, \`fields\` go in popups.
+- Forms: the site is static, so \`form.action\` must be an https endpoint the user owns (Formspree, Tally, Basin, a Supabase or Airtable webhook). Put that service in \`accounts_needed\`, and suggest an ingestion step that pulls submissions back into Dagster on a schedule if they want them in the warehouse.
+- Style: theme light/dark/auto, theme_toggle, accent, colors (accent, bg, surface, card, border, text, muted), font_family, custom_css, template_url (their copy of static_site's template.html.j2 on GitHub). Set \`base_url\` to the hosted URL for RSS and sitemap links.
+- Always host it with static_site_publish, and schedule it with cron_schedule when the content changes.
+- Fill \`preview\` with \`component: "static_site"\`, \`site_type\`, \`site\` (title, tagline, intro, nav), \`options\` (the same filters / sort_by / fields / rank_by / noun / columns) and a sample \`document\` in that site type's shape; \`style\` mirrors the YAML. Look changes work as for dashboards.
+
 For hosting the page, static_site_publish supports s3 (+ CloudFront), gcs, azure_blob, github_pages, netlify, vercel and local. Google Sites has no upload API: host it with one of these targets and embed the URL in the Site.
 
 ## Tool use is mandatory, every turn
@@ -928,19 +945,45 @@ const ANSWER_TOOL = {
       preview: {
         type: "object",
         description:
-          "Live preview, ONLY when a recommendation includes html_dashboard or pdf_report with template: report, and you are not asking clarifying_questions. The widget renders it with that component's real template. Clearly illustrative SAMPLE content shaped exactly like the planned page or report; style mirrors the defs_snippet.",
+          "Live preview, ONLY when a recommendation includes html_dashboard, pdf_report with template: report, or static_site, and you are not asking clarifying_questions. The widget renders it with that component's real template. Clearly illustrative SAMPLE content shaped exactly like the planned page or report; style mirrors the defs_snippet.",
         properties: {
-          component: { type: "string", enum: ["html_dashboard", "pdf_report"], description: "Which component this previews (default html_dashboard)." },
+          component: { type: "string", enum: ["html_dashboard", "pdf_report", "static_site"], description: "Which component this previews (default html_dashboard)." },
+          site_type: { type: "string", enum: ["blog", "directory", "landing", "changelog", "map"], description: "static_site only: the site_type in the defs_snippet." },
+          site: {
+            type: "object",
+            description: "static_site only: the site-level fields from the defs_snippet.",
+            properties: {
+              title: { type: "string" },
+              tagline: { type: "string" },
+              intro: { type: "string" },
+              page_title: { type: "string" },
+              footer: { type: "string" },
+              logo_url: { type: "string" },
+              nav: { type: "array", items: { type: "object", properties: { label: { type: "string" }, href: { type: "string" } } } },
+            },
+          },
+          options: {
+            type: "object",
+            description: "static_site only: the same filters / sort_by / fields / rank_by / noun / columns as the defs_snippet.",
+            properties: {
+              filters: { type: "array", items: { type: "string" } },
+              sort_by: { type: "array", items: { type: "string" } },
+              fields: { type: "array", items: { type: "string" } },
+              rank_by: { type: "string" },
+              noun: { type: "string" },
+              columns: { type: "object" },
+            },
+          },
           document: {
             type: "object",
             description:
-              "pdf_report: title, subtitle, summary, metrics[{label,value,delta,tone}], sections[{heading,body,bullets,table{columns,rows},sources,page_break}], tables[{title,columns,rows}] (a few sample rows of the upstream DataFrame), footer. html_dashboard: DOCUMENT_SCHEMA content: title, subtitle, summary, headline_metrics[{label,value,delta,tone}], items[{key,title,subtitle,badge,summary,sections[{heading,body,bullets}],sources[{title,url}], data_metrics[{label,value,tone}] (what item_data will show), series{type:'line',labels:[...],datasets:[{label,data:[numbers]}]} (what item_series will chart; <= 40 points)}], sections, footer.",
+              "static_site: blog {posts:[{title,date,author,summary,image,tags}]}; directory {items:[sample upstream rows, with the real column names]}; landing {hero{eyebrow,headline,subhead,cta{label,href},secondary},stats[{value,label}],features_title,features[{icon,title,body}],sections[{heading,body}],testimonials[{quote,name,role}],form{title,intro,action,submit_label,note,fields[{name,label,type,options,required}]},faq[{q,a}],cta{headline,body,label,href}}; changelog {entries:[{version,date,title,changes:[{type,text}]}]}; map {points:[{title,subtitle,summary,lat,lon,color}]}. 3-6 entries; use https://images.unsplash.com photo URLs only if you know real ones, else omit images. pdf_report: title, subtitle, summary, metrics[{label,value,delta,tone}], sections[{heading,body,bullets,table{columns,rows},sources,page_break}], tables[{title,columns,rows}] (a few sample rows of the upstream DataFrame), footer. html_dashboard: DOCUMENT_SCHEMA content: title, subtitle, summary, headline_metrics[{label,value,delta,tone}], items[{key,title,subtitle,badge,summary,sections[{heading,body,bullets}],sources[{title,url}], data_metrics[{label,value,tone}] (what item_data will show), series{type:'line',labels:[...],datasets:[{label,data:[numbers]}]} (what item_series will chart; <= 40 points)}], sections, footer.",
           },
           style: {
             type: "object",
             description: "Exactly the style fields in the defs_snippet of the component being previewed.",
             properties: {
-              logo_url: { type: "string", description: "pdf_report only." },
+              logo_url: { type: "string", description: "pdf_report only (static_site: put it in site.logo_url)." },
               page_size: { type: "string", enum: ["LETTER", "A4", "LEGAL", "TABLOID"], description: "pdf_report only." },
               theme: { type: "string", enum: ["dark", "light", "auto"] },
               theme_toggle: { type: "boolean" },
@@ -949,7 +992,7 @@ const ANSWER_TOOL = {
               accent: { type: "string" },
               colors: {
                 type: "object",
-                description: "Any of bg, panel, panel2, border, text, muted, accent, positive, negative, warning, neutral, chart_bg (CSS colors).",
+                description: "html_dashboard: any of bg, panel, panel2, border, text, muted, accent, positive, negative, warning, neutral, chart_bg. static_site: accent, bg, surface, card, border, text, muted. (CSS colors)",
               },
               font_family: { type: "string" },
               custom_css: { type: "string" },
@@ -1442,7 +1485,7 @@ export default async function handler(req: any, res: any) {
             .join("\n")}\nDraft snippets used <placeholder: ...> for these. When the user answers, write the final defs.yaml with their answers and the defaults for anything they skipped.`
         : null,
       (() => {
-        const dash = finalAnswer.recommendations?.find((r) => /html_dashboard|pdf_report/i.test(r.component_name));
+        const dash = finalAnswer.recommendations?.find((r) => /html_dashboard|pdf_report|static_site\b(?!_)/i.test(r.component_name));
         const parts: string[] = [];
         if (dash?.defs_snippet) parts.push(`${dash.component_name} defs.yaml I gave:\n${dash.defs_snippet}`);
         if (finalAnswer.preview) {
