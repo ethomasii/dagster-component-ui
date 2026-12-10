@@ -259,6 +259,35 @@ type DccAgentChat = ReturnType<typeof useDccAgentChat>;
  *  full-height one; only the surrounding chrome differs between them. */
 export function DccAgentChatPanel({ chat }: { chat: DccAgentChat }) {
   const bodyRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  /** Height the user dragged the message box to; auto-grow never shrinks below it. */
+  const manualHeight = useRef<number | null>(null);
+  const autoHeight = useRef<number | null>(null);
+
+  // Grow the message box with its text (long clarifying-question answers),
+  // up to half the panel; past that it scrolls. Empty box -> back to normal.
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    if (!chat.intent) manualHeight.current = null;
+    const panel = bodyRef.current?.parentElement?.clientHeight ?? window.innerHeight;
+    const cap = Math.max(120, Math.round(Math.min(panel, window.innerHeight) * 0.5));
+    el.style.height = "auto";
+    const fit = Math.min(el.scrollHeight + 2, cap);
+    const height = Math.max(fit, manualHeight.current ?? 0);
+    el.style.height = `${height}px`;
+    autoHeight.current = height;
+  }, [chat.intent]);
+
+  const putDraftInInput = (text: string) => {
+    chat.setIntent(text);
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    });
+  };
 
   useEffect(() => {
     bodyRef.current?.scrollTo({ top: bodyRef.current.scrollHeight, behavior: "smooth" });
@@ -320,7 +349,7 @@ export function DccAgentChatPanel({ chat }: { chat: DccAgentChat }) {
               item={item}
               onRequestScaffold={() => chat.requestScaffoldFor(i)}
               scaffoldDisabled={chat.loading}
-              onDraftReply={i === chat.thread.length - 1 ? (text) => chat.setIntent(text) : undefined}
+              onDraftReply={i === chat.thread.length - 1 ? putDraftInInput : undefined}
               currentDraft={chat.intent}
             />
           </div>
@@ -382,6 +411,15 @@ export function DccAgentChatPanel({ chat }: { chat: DccAgentChat }) {
         }}
       >
         <textarea
+          ref={inputRef}
+          onMouseUp={(e) => {
+            // The user dragged the resize handle: remember that height.
+            const h = e.currentTarget.offsetHeight;
+            if (autoHeight.current !== null && Math.abs(h - autoHeight.current) > 2) {
+              manualHeight.current = h;
+              autoHeight.current = h;
+            }
+          }}
           value={chat.intent}
           onChange={(e) => chat.setIntent(e.target.value)}
           onKeyDown={(e) => {
@@ -404,7 +442,9 @@ export function DccAgentChatPanel({ chat }: { chat: DccAgentChat }) {
             border: "1px solid var(--border)",
             background: "var(--bg-elevated)",
             color: "var(--text)",
-            resize: "none",
+            resize: "vertical",
+            minHeight: 56,
+            overflowY: "auto",
             boxSizing: "border-box",
           }}
         />
