@@ -30,7 +30,7 @@ function componentId(rec: ScaffoldRec): string {
 function installLines(rec: ScaffoldRec): string[] {
   const parts = rec.install_command.split(/&&|;|\n/).map((c) => c.trim()).filter(Boolean);
   const ids = parts.map((c) => /dagster-component\s+add\s+([\w.@-]+)/.exec(c)?.[1]).filter((x): x is string => Boolean(x));
-  return (ids.length ? ids : [componentId(rec)]).map((id) => `${CLI} dagster-component add ${id}`);
+  return (ids.length ? ids : [componentId(rec)]).map((id) => `add_component ${id}`);
 }
 
 /** Env vars the YAML reads (`*_env_var: NAME`, `${NAME}`, `env: NAME`), for the closing checklist. */
@@ -44,6 +44,12 @@ function envVars(snippets: string[]): string[] {
   return [...found].sort();
 }
 
+/** The components are installed as files in this project, so point `type:` at the local copies (the CLI
+ *  re-exports each class from src/<pkg>/components/) rather than the PyPI package, which isn't installed. */
+function localTypes(snippet: string, pkg: string): string {
+  return snippet.replace(/^(\s*type\s*:\s*["']?)dagster_(?:community_components|component_templates)\.(?:[\w.]+\.)?(\w+Component)\b/gm, `$1${pkg}.components.$2`);
+}
+
 const pkgName = (project: string) => project.replace(/[^a-z0-9_]/gi, "_").replace(/^_+|_+$/g, "").toLowerCase() || "my_project";
 
 /** create-dagster, component installs and one defs.yaml per component. Returns the lines and the env vars read. */
@@ -53,7 +59,16 @@ function scaffoldBody(recs: ScaffoldRec[], pkg: string): { lines: string[]; vars
     `uvx create-dagster project ${pkg} --uv-sync`,
     `cd ${pkg}`,
     "",
-    "# 1. Install each component (copies the template into components/ and adds its pip dependencies)",
+    "# 1. Install each component: copy the template into src/<pkg>/components/<id>/ and add its pip",
+    "#    dependencies to pyproject.toml (so a Dagster+ build gets them too). The CLI also writes an example",
+    "#    defs.yaml for each; that's removed, because step 2 writes this project's own configuration.",
+    "add_component() {",
+    `  ${CLI} dagster-component add "$1" --auto-install --no-install`,
+    '  local id="${1%@*}"',
+    `  local req="src/${pkg}/components/$id/requirements.txt"`,
+    `  if [ -f "$req" ] && grep -qE '^[^#[:space:]]' "$req"; then uv add -q -r "$req"; fi`,
+    `  rm -rf "src/${pkg}/defs/$id"`,
+    "}",
     ...[...new Set(recs.flatMap(installLines))],
   ];
   const withYaml = recs.filter((r) => r.defs_snippet.trim());
@@ -61,7 +76,7 @@ function scaffoldBody(recs: ScaffoldRec[], pkg: string): { lines: string[]; vars
     lines.push("", "# 2. Configure them: one defs.yaml per component");
     for (const r of withYaml) {
       const dir = `src/${pkg}/defs/${defsFolder(r, taken)}`;
-      lines.push(`mkdir -p ${dir}`, `cat > ${dir}/defs.yaml <<'YAML'`, r.defs_snippet.trimEnd(), "YAML", "");
+      lines.push(`mkdir -p ${dir}`, `cat > ${dir}/defs.yaml <<'YAML'`, localTypes(r.defs_snippet, pkg).trimEnd(), "YAML", "");
     }
   }
   return { lines, vars: envVars(withYaml.map((r) => r.defs_snippet)) };
@@ -73,6 +88,7 @@ export function buildScaffoldScript(recs: ScaffoldRec[], project = "my_project")
     "#!/usr/bin/env bash",
     "# Scaffold a new Dagster project with the recommended components. Needs uv (https://docs.astral.sh/uv/).",
     "set -euo pipefail",
+    "export PYTHONUTF8=1  # the component CLI prints ✓/✗, which a Windows console's default code page can't encode",
     "",
     ...body,
   ];
@@ -109,6 +125,7 @@ export function buildDeployScript(recs: ScaffoldRec[], opts: DeployOptions): str
       : "# with Serverless enabled (a trial is). Sign up at https://dagster.cloud/signup.",
     "# Untested as a whole: read each step before running it. No token is ever written into this file.",
     "set -euo pipefail",
+    "export PYTHONUTF8=1  # the component CLI prints ✓/✗, which a Windows console's default code page can't encode",
     "",
     "# 0. Preflight: stop before changing anything if a tool or login is missing",
     `need() { command -v "$1" >/dev/null 2>&1 || { echo "Missing $1. Get it: $2" >&2; exit 1; }; }`,
