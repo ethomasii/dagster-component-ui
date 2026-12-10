@@ -234,7 +234,7 @@ export function useDccAgentChat() {
     );
   }
 
-  async function requestDeployFor(index: number, repo: string, org: string) {
+  async function requestDeployFor(index: number, repo: string, org: string, kind: "serverless" | "hybrid" = "serverless") {
     if (loading) return;
     const item = thread[index];
     if (!item) return;
@@ -245,7 +245,7 @@ export function useDccAgentChat() {
       .filter(Boolean)
       .join(" ");
     await sendMessage(
-      `Give me the project-scaffold shell script for what you just recommended, including the steps to put it on GitHub and deploy it to my Dagster+ org (Serverless) with GitHub Actions. ${where}`.trim(),
+      `Give me the project-scaffold shell script for what you just recommended, including the steps to put it on GitHub and deploy it to my Dagster+ org (${kind === "hybrid" ? "Hybrid, with my own agent and container registry" : "Serverless"}) with GitHub Actions. ${where}`.trim(),
       item.answer.conversation,
       true,
     );
@@ -380,7 +380,7 @@ export function DccAgentChatPanel({ chat }: { chat: DccAgentChat }) {
             <AnswerBlock
               item={item}
               onRequestScaffold={() => chat.requestScaffoldFor(i)}
-              onRequestDeploy={(repo, org) => chat.requestDeployFor(i, repo, org)}
+              onRequestDeploy={(repo, org, kind) => chat.requestDeployFor(i, repo, org, kind)}
               scaffoldDisabled={chat.loading}
               onDraftReply={i === chat.thread.length - 1 ? putDraftInInput : undefined}
               currentDraft={chat.intent}
@@ -733,7 +733,7 @@ function AnswerBlock({
 }: {
   item: ThreadItem;
   onRequestScaffold: () => void;
-  onRequestDeploy?: (repo: string, org: string) => void;
+  onRequestDeploy?: (repo: string, org: string, kind: "serverless" | "hybrid") => void;
   scaffoldDisabled: boolean;
   /** Only passed for the latest exchange: fills the input box with a reply. */
   onDraftReply?: (text: string) => void;
@@ -981,8 +981,15 @@ function AnswerBlock({
 
 /** "Deploy to Dagster+": asks the agent for a scaffold script that also creates the GitHub repo and the
  *  Dagster+ GitHub Actions deploy. Nothing typed here is stored or sent anywhere but the agent prompt. */
-function DeployPanel({ disabled, onRequest }: { disabled: boolean; onRequest: (repo: string, org: string) => void }) {
+function DeployPanel({
+  disabled,
+  onRequest,
+}: {
+  disabled: boolean;
+  onRequest: (repo: string, org: string, kind: "serverless" | "hybrid") => void;
+}) {
   const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState<"serverless" | "hybrid">("serverless");
   const [repo, setRepo] = useState("");
   const [org, setOrg] = useState("");
   const input: React.CSSProperties = {
@@ -1023,7 +1030,9 @@ function DeployPanel({ disabled, onRequest }: { disabled: boolean; onRequest: (r
       <div style={sectionTitleStyle}>Deploy to your Dagster+ org</div>
       <p style={{ fontSize: 12, margin: "4px 0 8px", color: "var(--text-muted)", lineHeight: 1.5 }}>
         The agent writes a script that creates a GitHub repo with this project and a GitHub Actions workflow that deploys
-        it to Dagster+ Serverless. The first deploy is a branch deployment, so you can look before merging. Run it in a{" "}
+        it to Dagster+. Serverless runs on Dagster's infrastructure. Hybrid runs on your own agent (Kubernetes, ECS or
+        Docker) and needs a container registry. The script checks that git, uv and a signed-in GitHub CLI are present
+        before it changes anything. The first deploy is a branch deployment, so you can look before merging. Run it in a{" "}
         <a href="https://github.com/codespaces" target="_blank" rel="noopener noreferrer" style={{ color: "var(--cyan)" }}>
           GitHub Codespace
         </a>{" "}
@@ -1037,8 +1046,17 @@ function DeployPanel({ disabled, onRequest }: { disabled: boolean; onRequest: (r
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
         <input style={input} placeholder="GitHub repo, e.g. my-org/stock-dashboard" value={repo} onChange={(e) => setRepo(e.target.value)} />
         <input style={input} placeholder="Dagster+ org, e.g. acme" value={org} onChange={(e) => setOrg(e.target.value)} />
+        <select
+          style={{ ...input, flex: "0 0 auto", minWidth: 0 }}
+          value={kind}
+          onChange={(e) => setKind(e.target.value as "serverless" | "hybrid")}
+          aria-label="Deployment type"
+        >
+          <option value="serverless">Serverless</option>
+          <option value="hybrid">Hybrid (own agent)</option>
+        </select>
       </div>
-      <button type="button" style={btn} disabled={disabled} onClick={() => onRequest(repo, org)}>
+      <button type="button" style={btn} disabled={disabled} onClick={() => onRequest(repo, org, kind)}>
         <Sparkles size={11} aria-hidden />
         Generate deploy script
       </button>
