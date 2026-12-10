@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { OPEN_DCC_WIDGET_EVENT, type OpenDccWidgetDetail } from "../lib/openDccWidget";
 import { loadStoredThread, saveStoredThread } from "../lib/dccAgentThreadStore";
-import { loadTemplate, renderDashboardPreview, type DashboardPreview } from "../lib/dashboardPreview";
+import { loadTemplate, previewTemplateUrl, renderPreview, type DashboardPreview } from "../lib/dashboardPreview";
 import { signupLink, type AccountNeeded } from "../lib/signupLinks";
 import {
   Sparkles,
@@ -1090,13 +1090,14 @@ function DashboardPreviewCard({
 }) {
   const [html, setHtml] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const isReport = preview.component === "pdf_report";
 
   useEffect(() => {
     let cancelled = false;
     setError(null);
-    loadTemplate(preview.template_url)
+    loadTemplate(previewTemplateUrl(preview))
       .then((tpl) => {
-        if (!cancelled) setHtml(renderDashboardPreview(tpl, preview));
+        if (!cancelled) setHtml(renderPreview(tpl, preview));
       })
       .catch((e: unknown) => {
         if (!cancelled) setError(e instanceof Error ? e.message : String(e));
@@ -1135,7 +1136,7 @@ function DashboardPreviewCard({
   return (
     <section className="dcc-fade-in">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <div style={sectionTitleStyle}>Preview (sample data)</div>
+        <div style={sectionTitleStyle}>{isReport ? "PDF report preview (sample data)" : "Preview (sample data)"}</div>
         {html && (
           <button
             type="button"
@@ -1162,12 +1163,12 @@ function DashboardPreviewCard({
         <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "6px 0 0" }}>Couldn't load the preview: {error}</p>
       ) : html ? (
         <iframe
-          title="Dashboard preview"
+          title={isReport ? "PDF report preview" : "Dashboard preview"}
           sandbox="allow-scripts allow-popups"
           srcDoc={html}
           style={{
             width: "100%",
-            height: 460,
+            height: isReport ? 560 : 460,
             marginTop: 6,
             border: "1px solid var(--border)",
             borderRadius: 8,
@@ -1182,12 +1183,23 @@ function DashboardPreviewCard({
       {onAskRestyle && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 6, alignItems: "center" }}>
           <span style={{ fontSize: 11, color: "var(--text-muted)", marginRight: 2 }}>Change the look:</span>
-          {chip("Light theme", "Switch the dashboard to the light theme.")}
-          {chip("Navy background", "Make the dashboard background navy blue.")}
-          {chip("Light/dark switch", "Add a light/dark mode switch to the page.")}
-          {chip("Side by side", "Put the items side by side in one row.")}
-          {chip("Brand color…", "Use our brand color <hex> as the accent.")}
-          {chip("Serif font", "Use a serif font for the dashboard.")}
+          {isReport ? (
+            <>
+              {chip("Brand color…", "Use our brand color <hex> as the report's accent.")}
+              {chip("Serif font", "Use a serif font for the report.")}
+              {chip("A4 paper", "Make the report A4 instead of Letter.")}
+              {chip("Add a logo…", "Put our logo on the report: <https image URL>.")}
+            </>
+          ) : (
+            <>
+              {chip("Light theme", "Switch the dashboard to the light theme.")}
+              {chip("Navy background", "Make the dashboard background navy blue.")}
+              {chip("Light/dark switch", "Add a light/dark mode switch to the page.")}
+              {chip("Side by side", "Put the items side by side in one row.")}
+              {chip("Brand color…", "Use our brand color <hex> as the accent.")}
+              {chip("Serif font", "Use a serif font for the dashboard.")}
+            </>
+          )}
         </div>
       )}
     </section>

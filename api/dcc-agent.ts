@@ -643,6 +643,14 @@ When the user asks for a different look ("navy background", "lighter", "use our 
 
 If the user wants to own the layout itself, explain \`template_url\`: copy html_dashboard's template.html.j2 into their GitHub repo and point \`template_url\` at its raw URL. Every run fetches it, so edits on GitHub show up the next day.
 
+### PDF reports
+
+When a recommendation includes **pdf_report**, use \`template: report\` for anything people read: a designed report with cover, summary, KPI tiles, sections and tables. Use \`template: table\` only for a raw data dump.
+- Put the words in an agentic_pipeline \`op: extract\` step whose output_schema is the report document; wire it as \`content_asset_key\`. The numbers come from the upstream DataFrame, rendered as a table.
+- Fill \`preview\` with \`component: "pdf_report"\`, a sample document (and 3-5 sample rows in \`tables\`), and the same style as the YAML: accent, colors (text, muted, border, panel, accent, positive, negative, warning, neutral), font_family, custom_css, logo_url, page_size.
+- Look changes work the same as for dashboards, and so does \`template_url\` for the user's own copy of pdf_report's template.html.j2 on GitHub.
+- Emailing the PDF: add smtp_send_asset.
+
 For hosting the page, static_site_publish supports s3 (+ CloudFront), gcs, azure_blob, github_pages, netlify, vercel and local. Google Sites has no upload API: host it with one of these targets and embed the URL in the Site.
 
 ## Tool use is mandatory, every turn
@@ -907,17 +915,20 @@ const ANSWER_TOOL = {
       preview: {
         type: "object",
         description:
-          "Live preview of the page, ONLY when a recommendation includes html_dashboard and you are not asking clarifying_questions. The widget renders it with the real html_dashboard template. Clearly illustrative SAMPLE content shaped exactly like the planned page; style mirrors the html_dashboard defs_snippet.",
+          "Live preview, ONLY when a recommendation includes html_dashboard or pdf_report with template: report, and you are not asking clarifying_questions. The widget renders it with that component's real template. Clearly illustrative SAMPLE content shaped exactly like the planned page or report; style mirrors the defs_snippet.",
         properties: {
+          component: { type: "string", enum: ["html_dashboard", "pdf_report"], description: "Which component this previews (default html_dashboard)." },
           document: {
             type: "object",
             description:
-              "html_dashboard DOCUMENT_SCHEMA content: title, subtitle, summary, headline_metrics[{label,value,delta,tone}], items[{key,title,subtitle,badge,summary,sections[{heading,body,bullets}],sources[{title,url}], data_metrics[{label,value,tone}] (what item_data will show), series{type:'line',labels:[...],datasets:[{label,data:[numbers]}]} (what item_series will chart; <= 40 points)}], sections, footer.",
+              "pdf_report: title, subtitle, summary, metrics[{label,value,delta,tone}], sections[{heading,body,bullets,table{columns,rows},sources,page_break}], tables[{title,columns,rows}] (a few sample rows of the upstream DataFrame), footer. html_dashboard: DOCUMENT_SCHEMA content: title, subtitle, summary, headline_metrics[{label,value,delta,tone}], items[{key,title,subtitle,badge,summary,sections[{heading,body,bullets}],sources[{title,url}], data_metrics[{label,value,tone}] (what item_data will show), series{type:'line',labels:[...],datasets:[{label,data:[numbers]}]} (what item_series will chart; <= 40 points)}], sections, footer.",
           },
           style: {
             type: "object",
-            description: "Exactly the style fields in the html_dashboard defs_snippet.",
+            description: "Exactly the style fields in the defs_snippet of the component being previewed.",
             properties: {
+              logo_url: { type: "string", description: "pdf_report only." },
+              page_size: { type: "string", enum: ["LETTER", "A4", "LEGAL", "TABLOID"], description: "pdf_report only." },
               theme: { type: "string", enum: ["dark", "light", "auto"] },
               theme_toggle: { type: "boolean" },
               alt_colors: { type: "object", description: "Colors for the other mode (same keys as colors)." },
@@ -1418,9 +1429,9 @@ export default async function handler(req: any, res: any) {
             .join("\n")}\nDraft snippets used <placeholder: ...> for these. When the user answers, write the final defs.yaml with their answers and the defaults for anything they skipped.`
         : null,
       (() => {
-        const dash = finalAnswer.recommendations?.find((r) => /html_dashboard/i.test(r.component_name));
+        const dash = finalAnswer.recommendations?.find((r) => /html_dashboard|pdf_report/i.test(r.component_name));
         const parts: string[] = [];
-        if (dash?.defs_snippet) parts.push(`html_dashboard defs.yaml I gave:\n${dash.defs_snippet}`);
+        if (dash?.defs_snippet) parts.push(`${dash.component_name} defs.yaml I gave:\n${dash.defs_snippet}`);
         if (finalAnswer.preview) {
           parts.push(
             `Preview I showed (when the user asks for a different look, re-send it with only the style changed, and update the defs_snippet to match): ${JSON.stringify(finalAnswer.preview).slice(0, 12000)}`,

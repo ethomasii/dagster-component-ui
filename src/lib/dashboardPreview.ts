@@ -5,6 +5,8 @@ import nunjucks from "nunjucks";
 
 export const DASHBOARD_TEMPLATE_URL =
   "https://raw.githubusercontent.com/eric-thomas-dagster/dagster-component-templates/main/assets/sinks/html_dashboard/template.html.j2";
+export const PDF_REPORT_TEMPLATE_URL =
+  "https://raw.githubusercontent.com/eric-thomas-dagster/dagster-component-templates/main/assets/sinks/pdf_report/template.html.j2";
 
 export type DashboardPreviewStyle = {
   theme?: "dark" | "light" | "auto";
@@ -17,9 +19,14 @@ export type DashboardPreviewStyle = {
   custom_css?: string;
   max_width?: number;
   card_min_width?: number;
+  /** pdf_report only */
+  logo_url?: string;
+  page_size?: "LETTER" | "A4" | "LEGAL" | "TABLOID";
 };
 
 export type DashboardPreview = {
+  /** Which component's template renders it: html_dashboard (default) or pdf_report (template: report). */
+  component?: "html_dashboard" | "pdf_report";
   /** Sample dashboard document (html_dashboard DOCUMENT_SCHEMA, plus per-item data_metrics / series). */
   document: Record<string, unknown> & { items?: Array<Record<string, unknown>> };
   /** The same style values the html_dashboard defs_snippet uses. */
@@ -71,6 +78,40 @@ function makeEnv() {
   env.addFilter("host", (u: unknown) => String(u).replace(/^https?:\/\/(www\.)?/, "").split("/")[0]);
   env.addFilter("json", (v: unknown) => safe(JSON.stringify(v).replace(/<\//g, "<\\/")));
   return env;
+}
+
+export function previewTemplateUrl(preview: DashboardPreview): string {
+  if (preview.template_url) return preview.template_url;
+  return preview.component === "pdf_report" ? PDF_REPORT_TEMPLATE_URL : DASHBOARD_TEMPLATE_URL;
+}
+
+/** Render either kind of preview with its component's template. */
+export function renderPreview(template: string, preview: DashboardPreview, now = new Date()): string {
+  return preview.component === "pdf_report"
+    ? renderReportPreview(template, preview, now)
+    : renderDashboardPreview(template, preview, now);
+}
+
+export function renderReportPreview(template: string, preview: DashboardPreview, now = new Date()): string {
+  const doc = (preview.document ?? {}) as Record<string, unknown>;
+  const style = preview.style ?? {};
+  const logo = style.logo_url && /^(https:\/\/|data:image\/)/.test(style.logo_url) ? style.logo_url : undefined;
+  const ctx = {
+    title: "Report",
+    ...doc,
+    metrics: doc.metrics ?? doc.headline_metrics ?? [],
+    sections: Array.isArray(doc.sections) ? doc.sections : [],
+    tables: Array.isArray(doc.tables) ? doc.tables : [],
+    accent: style.accent,
+    colors: style.colors ?? {},
+    font_family: cssSafe(style.font_family),
+    custom_css: cssSafe(style.custom_css),
+    logo_url: logo,
+    page_size: style.page_size,
+    generated_at: now.toLocaleDateString(undefined, { dateStyle: "long" }),
+    preview_banner: "Preview with sample data, shown as a PDF page: your pipeline fills in real data on every run",
+  };
+  return makeEnv().renderString(template, ctx);
 }
 
 export function renderDashboardPreview(template: string, preview: DashboardPreview, now = new Date()): string {
