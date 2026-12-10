@@ -7,7 +7,10 @@ export const DASHBOARD_TEMPLATE_URL =
   "https://raw.githubusercontent.com/eric-thomas-dagster/dagster-component-templates/main/assets/sinks/html_dashboard/template.html.j2";
 
 export type DashboardPreviewStyle = {
-  theme?: "dark" | "light";
+  theme?: "dark" | "light" | "auto";
+  theme_toggle?: boolean;
+  alt_colors?: Record<string, string>;
+  layout?: "grid" | "columns" | "stack";
   accent?: string;
   colors?: Record<string, string>;
   font_family?: string;
@@ -79,7 +82,10 @@ export function renderDashboardPreview(template: string, preview: DashboardPrevi
     footer: undefined,
     ...doc,
     items,
-    theme: style.theme === "light" ? "light" : "dark",
+    theme: style.theme === "light" || style.theme === "auto" ? style.theme : "dark",
+    theme_toggle: Boolean(style.theme_toggle),
+    alt_colors: style.alt_colors ?? {},
+    layout: style.layout,
     accent: style.accent,
     colors: style.colors ?? {},
     font_family: cssSafe(style.font_family),

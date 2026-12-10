@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { OPEN_DCC_WIDGET_EVENT, type OpenDccWidgetDetail } from "../lib/openDccWidget";
 import { loadStoredThread, saveStoredThread } from "../lib/dccAgentThreadStore";
 import { loadTemplate, renderDashboardPreview, type DashboardPreview } from "../lib/dashboardPreview";
+import { signupLink, type AccountNeeded } from "../lib/signupLinks";
 import {
   Sparkles,
   X,
@@ -67,6 +68,8 @@ type AgentResponse = {
   shell_script?: string;
   /** Sample-content preview of an html_dashboard page, rendered with the real template. */
   preview?: DashboardPreview;
+  /** Accounts / API keys the pipeline needs, shown with sign-up links. */
+  accounts_needed?: AccountNeeded[];
   /** Opaque — the client never reads this, just stores it and resends it
    *  verbatim on the next question so the agent remembers this exchange. */
   conversation?: unknown[];
@@ -869,6 +872,8 @@ function AnswerBlock({
         </section>
       )}
 
+      {answer.accounts_needed && answer.accounts_needed.length > 0 && <AccountsCard accounts={answer.accounts_needed} />}
+
       {!clarifying && answer.preview?.document && (
         <DashboardPreviewCard preview={answer.preview} onAskRestyle={onDraftReply} />
       )}
@@ -943,6 +948,39 @@ function AnswerBlock({
       )}
       </div>
     </div>
+  );
+}
+
+function AccountsCard({ accounts }: { accounts: AccountNeeded[] }) {
+  return (
+    <section className="dcc-fade-in">
+      <div style={sectionTitleStyle}>Accounts you'll need</div>
+      <ul style={{ margin: "6px 0 0", paddingLeft: 18, fontSize: 12.5, lineHeight: 1.6 }}>
+        {accounts.map((a) => {
+          const link = signupLink(a);
+          return (
+            <li key={a.service}>
+              {link.url ? (
+                <a href={link.url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--cyan)" }}>
+                  {link.name}
+                  <ExternalLink size={10} aria-hidden style={{ marginLeft: 3, verticalAlign: "-1px" }} />
+                </a>
+              ) : (
+                <strong>{link.name}</strong>
+              )}
+              {a.why ? <span style={{ color: "var(--text-muted)" }}> — {a.why}</span> : null}
+              {a.env_var ? (
+                <>
+                  {" "}
+                  <code style={{ fontSize: 11 }}>{a.env_var}</code>
+                </>
+              ) : null}
+              {a.free_tier ? <span style={{ color: "var(--text-muted)" }}> (free tier)</span> : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -1051,6 +1089,8 @@ function DashboardPreviewCard({
           <span style={{ fontSize: 11, color: "var(--text-muted)", marginRight: 2 }}>Change the look:</span>
           {chip("Light theme", "Switch the dashboard to the light theme.")}
           {chip("Navy background", "Make the dashboard background navy blue.")}
+          {chip("Light/dark switch", "Add a light/dark mode switch to the page.")}
+          {chip("Side by side", "Put the items side by side in one row.")}
           {chip("Brand color…", "Use our brand color <hex> as the accent.")}
           {chip("Serif font", "Use a serif font for the dashboard.")}
         </div>
