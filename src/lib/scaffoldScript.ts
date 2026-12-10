@@ -43,14 +43,12 @@ function envVars(snippets: string[]): string[] {
   return [...found].sort();
 }
 
-export function buildScaffoldScript(recs: ScaffoldRec[], project = "my_project"): string {
-  const pkg = project.replace(/[^a-z0-9_]/gi, "_").toLowerCase();
+const pkgName = (project: string) => project.replace(/[^a-z0-9_]/gi, "_").replace(/^_+|_+$/g, "").toLowerCase() || "my_project";
+
+/** create-dagster, component installs and one defs.yaml per component. Returns the lines and the env vars read. */
+function scaffoldBody(recs: ScaffoldRec[], pkg: string): { lines: string[]; vars: string[] } {
   const taken = new Set<string>();
   const lines = [
-    "#!/usr/bin/env bash",
-    "# Scaffold a new Dagster project with the recommended components. Needs uv (https://docs.astral.sh/uv/).",
-    "set -euo pipefail",
-    "",
     `uvx create-dagster project ${pkg} --uv-sync`,
     `cd ${pkg}`,
     "",
@@ -65,7 +63,18 @@ export function buildScaffoldScript(recs: ScaffoldRec[], project = "my_project")
       lines.push(`mkdir -p ${dir}`, `cat > ${dir}/defs.yaml <<'YAML'`, r.defs_snippet.trimEnd(), "YAML", "");
     }
   }
-  const vars = envVars(withYaml.map((r) => r.defs_snippet));
+  return { lines, vars: envVars(withYaml.map((r) => r.defs_snippet)) };
+}
+
+export function buildScaffoldScript(recs: ScaffoldRec[], project = "my_project"): string {
+  const { lines: body, vars } = scaffoldBody(recs, pkgName(project));
+  const lines = [
+    "#!/usr/bin/env bash",
+    "# Scaffold a new Dagster project with the recommended components. Needs uv (https://docs.astral.sh/uv/).",
+    "set -euo pipefail",
+    "",
+    ...body,
+  ];
   lines.push("# 3. Check that everything loads, then open the UI", "uv run dg check defs");
   if (vars.length) {
     lines.push(
@@ -75,5 +84,91 @@ export function buildScaffoldScript(recs: ScaffoldRec[], project = "my_project")
     );
   }
   lines.push("uv run dg dev");
+  return lines.join("\n");
+}
+
+export type DeployOptions = { repo: string; org: string; kind: "serverless" | "hybrid" };
+
+/** "Deploy to Dagster+": the scaffold, then a GitHub repo and the Dagster+ GitHub Actions deploy. Order matters:
+ *  main is pushed WITHOUT the deploy workflow, secrets are set, and only then the workflow lands on a branch +
+ *  PR, so the first Actions run has its secrets and is a branch deployment. No token ever appears in the script:
+ *  gh prompts for each secret. Inputs are validated (they end up in a shell script), else placeholders. */
+export function buildDeployScript(recs: ScaffoldRec[], opts: DeployOptions): string {
+  const repo = /^[\w.-]+\/[\w.-]+$/.test(opts.repo.trim()) ? opts.repo.trim() : "your-github-user/your-repo";
+  const org = /^[\w-]+$/.test(opts.org.trim()) ? opts.org.trim() : "your-dagster-org";
+  const pkg = pkgName(repo.split("/")[1]);
+  const hybrid = opts.kind === "hybrid";
+  const { lines: body, vars } = scaffoldBody(recs, pkg);
+  const lines = [
+    "#!/usr/bin/env bash",
+    `# Build this Dagster project, put it on GitHub (${repo}) and deploy it to Dagster+ (${org}, ${hybrid ? "Hybrid" : "Serverless"}).`,
+    "# You need: git, uv and the GitHub CLI signed in (all preinstalled in a GitHub Codespace), and a Dagster+ org",
+    hybrid
+      ? "# with a running Hybrid agent (Kubernetes, ECS or Docker) and a container registry it can pull from."
+      : "# with Serverless enabled (a trial is). Sign up at https://dagster.cloud/signup.",
+    "# Untested as a whole: read each step before running it. No token is ever written into this file.",
+    "set -euo pipefail",
+    "",
+    "# 0. Preflight: stop before changing anything if a tool or login is missing",
+    `need() { command -v "$1" >/dev/null 2>&1 || { echo "Missing $1. Get it: $2" >&2; exit 1; }; }`,
+    'need git "https://git-scm.com/downloads"',
+    'need uv "https://docs.astral.sh/uv/"',
+    'need gh "https://cli.github.com"',
+    'gh auth status >/dev/null 2>&1 || { echo "Run: gh auth login" >&2; exit 1; }',
+    `REPO="${repo}"`,
+    `ORG="${org}"`,
+    'if gh repo view "$REPO" >/dev/null 2>&1; then echo "$REPO already exists; pick another name." >&2; exit 1; fi',
+    "",
+    ...body,
+    "# 3. Check that everything loads",
+    "uv run dg check defs",
+    "",
+    "# 4. Put the project on GitHub (main, without the deploy workflow yet)",
+    "git init -q -b main",
+    "git add -A",
+    'git commit -q -m "Dagster project scaffolded from the DCC agent"',
+    'gh repo create "$REPO" --private --source . --push',
+    "",
+    "# 5. Sign in to Dagster+ (opens a browser). In a Codespace without a browser, instead run:",
+    '#    uv run dg plus config set --organization "$ORG" --api-token "<a user token>"',
+    "uv run dg plus login",
+    "",
+    "# 6. Secrets for GitHub Actions. gh asks for each value; paste the token printed by the first command.",
+    "uv run dg plus create ci-api-token",
+    'gh secret set DAGSTER_CLOUD_API_TOKEN --repo "$REPO"',
+    'gh variable set DAGSTER_CLOUD_ORGANIZATION --repo "$REPO" --body "$ORG"',
+  ];
+  if (hybrid) {
+    lines.push(
+      'read -rp "Container registry (e.g. 123456789.dkr.ecr.us-east-1.amazonaws.com/my-repo): " REGISTRY',
+      'gh variable set CONTAINER_REGISTRY --repo "$REPO" --body "$REGISTRY"',
+      'gh secret set REGISTRY_USERNAME --repo "$REPO"',
+      'gh secret set REGISTRY_PASSWORD --repo "$REPO"',
+    );
+  }
+  lines.push(
+    "",
+    "# 7. Add the deploy config + workflow on a branch, so the first deploy is a branch deployment",
+    "git switch -c dagster-plus-deploy",
+    hybrid
+      ? "uv run dg plus deploy configure hybrid --git-provider github   # asks for the agent platform and registry"
+      : "uv run dg plus deploy configure serverless --git-provider github",
+    "git add -A",
+    'git commit -q -m "Deploy to Dagster+ with GitHub Actions"',
+    "git push -q -u origin dagster-plus-deploy",
+    "gh pr create --fill",
+    "",
+  );
+  if (vars.length) {
+    lines.push(
+      `echo "Set these in Dagster+ (Deployment > Environment variables) or runs fail even after a green deploy:"`,
+      ...vars.map((v) => `echo "  - ${v}"`),
+    );
+  }
+  lines.push(
+    `echo "Merge the PR when the branch deployment looks right; main then deploys to production."`,
+    "# 8. Watch the deploy (pick the run for the dagster-plus-deploy branch)",
+    "gh run watch",
+  );
   return lines.join("\n");
 }

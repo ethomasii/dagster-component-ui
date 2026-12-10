@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { OPEN_DCC_WIDGET_EVENT, type OpenDccWidgetDetail } from "../lib/openDccWidget";
 import { loadStoredThread, saveStoredThread } from "../lib/dccAgentThreadStore";
 import { loadTemplate, previewIsLocal, previewTemplateUrl, renderPreview, type DashboardPreview } from "../lib/dashboardPreview";
-import { signupLink, type AccountNeeded } from "../lib/signupLinks";
-import { buildScaffoldScript } from "../lib/scaffoldScript";
+import { setupSteps, signupLink, type AccountNeeded } from "../lib/signupLinks";
+import { buildDeployScript, buildScaffoldScript } from "../lib/scaffoldScript";
 import {
   Sparkles,
   X,
@@ -219,23 +219,6 @@ export function useDccAgentChat() {
     return sendMessage(q, undefined, includeShell, { newSession: thread.length > 0 });
   }
 
-  async function requestDeployFor(index: number, repo: string, org: string, kind: "serverless" | "hybrid" = "serverless") {
-    if (loading) return;
-    const item = thread[index];
-    if (!item) return;
-    const where = [
-      repo.trim() ? `GitHub repo: ${repo.trim()}.` : "",
-      org.trim() ? `Dagster+ organization: ${org.trim()}.` : "",
-    ]
-      .filter(Boolean)
-      .join(" ");
-    await sendMessage(
-      `Give me the project-scaffold shell script for what you just recommended, including the steps to put it on GitHub and deploy it to my Dagster+ org (${kind === "hybrid" ? "Hybrid, with my own agent and container registry" : "Serverless"}) with GitHub Actions. ${where}`.trim(),
-      item.answer.conversation,
-      true,
-    );
-  }
-
   function reset() {
     setIntent("");
     setThread([]);
@@ -254,7 +237,6 @@ export function useDccAgentChat() {
     progress,
     submit,
     submitFresh,
-    requestDeployFor,
     reset,
   };
 }
@@ -363,7 +345,6 @@ export function DccAgentChatPanel({ chat }: { chat: DccAgentChat }) {
             {item.newSession && <NewSessionDivider />}
             <AnswerBlock
               item={item}
-              onRequestDeploy={(repo, org, kind) => chat.requestDeployFor(i, repo, org, kind)}
               scaffoldDisabled={chat.loading}
               onDraftReply={i === chat.thread.length - 1 ? putDraftInInput : undefined}
               currentDraft={chat.intent}
@@ -708,13 +689,11 @@ function parseClarifyDraft(draft: string, questions: ClarifyingQuestion[]): Reco
 
 function AnswerBlock({
   item,
-  onRequestDeploy,
   scaffoldDisabled,
   onDraftReply,
   currentDraft,
 }: {
   item: ThreadItem;
-  onRequestDeploy?: (repo: string, org: string, kind: "serverless" | "hybrid") => void;
   scaffoldDisabled: boolean;
   /** Only passed for the latest exchange: fills the input box with a reply. */
   onDraftReply?: (text: string) => void;
@@ -726,6 +705,7 @@ function AnswerBlock({
   const canOfferScaffold = !clarifying && !answer.shell_script && (answer.recommendations?.length ?? 0) > 0;
   /** Built locally from this answer's own install commands + defs snippets: no second agent call. */
   const [localScript, setLocalScript] = useState<string | null>(null);
+  const [deployScript, setDeployScript] = useState<string | null>(null);
   const pickOption = (qi: number, option: string) => {
     if (!onDraftReply) return;
     const picked = parseClarifyDraft(currentDraft ?? "", questions);
@@ -936,11 +916,21 @@ function AnswerBlock({
         </button>
       )}
 
+      {deployScript && (
+        <section>
+          <div style={sectionTitleStyle}>Deploy script</div>
+          <CodeBlock code={deployScript} lang="bash" />
+        </section>
+      )}
+
       {!clarifying &&
-        onRequestDeploy &&
+        !deployScript &&
         (answer.recommendations?.length ?? 0) > 0 &&
         !(answer.shell_script ?? "").includes("dg plus deploy") && (
-          <DeployPanel disabled={scaffoldDisabled} onRequest={onRequestDeploy} />
+          <DeployPanel
+            disabled={scaffoldDisabled}
+            onRequest={(repo, org, kind) => setDeployScript(buildDeployScript(answer.recommendations ?? [], { repo, org, kind }))}
+          />
         )}
 
       {answer.meta && (
@@ -969,8 +959,8 @@ function AnswerBlock({
   );
 }
 
-/** "Deploy to Dagster+": asks the agent for a scaffold script that also creates the GitHub repo and the
- *  Dagster+ GitHub Actions deploy. Nothing typed here is stored or sent anywhere but the agent prompt. */
+/** "Deploy to Dagster+": builds (in the browser, no agent call) a scaffold script that also creates the GitHub
+ *  repo and the Dagster+ GitHub Actions deploy. Nothing typed here is stored or sent anywhere. */
 function DeployPanel({
   disabled,
   onRequest,
@@ -1019,15 +1009,15 @@ function DeployPanel({
     <section className="dcc-fade-in" style={{ border: "1px solid var(--border)", borderRadius: 8, padding: 10 }}>
       <div style={sectionTitleStyle}>Deploy to your Dagster+ org</div>
       <p style={{ fontSize: 12, margin: "4px 0 8px", color: "var(--text-muted)", lineHeight: 1.5 }}>
-        The agent writes a script that creates a GitHub repo with this project and a GitHub Actions workflow that deploys
+        This builds a script that creates a GitHub repo with this project and a GitHub Actions workflow that deploys
         it to Dagster+. Serverless runs on Dagster's infrastructure. Hybrid runs on your own agent (Kubernetes, ECS or
         Docker) and needs a container registry. The script checks that git, uv and a signed-in GitHub CLI are present
         before it changes anything. The first deploy is a branch deployment, so you can look before merging. Run it in a{" "}
         <a href="https://github.com/codespaces" target="_blank" rel="noopener noreferrer" style={{ color: "var(--cyan)" }}>
           GitHub Codespace
         </a>{" "}
-        to do it all in the browser. The script is untested, so you may need to fix things, but you'll have the code. Nothing
-        you type here is saved, and you never paste a token into this page. Need an org?{" "}
+        to do it all in the browser. The script is untested, so you may need to fix things, but you'll have the code. It's
+        built right here: nothing you type leaves your browser, and you never paste a token into this page. Need an org?{" "}
         <a href="https://dagster.cloud/signup" target="_blank" rel="noopener noreferrer" style={{ color: "var(--cyan)" }}>
           Start a Dagster+ trial
         </a>
@@ -1079,6 +1069,26 @@ function AccountsCard({ accounts }: { accounts: AccountNeeded[] }) {
                 </>
               ) : null}
               {a.free_tier ? <span style={{ color: "var(--text-muted)" }}> (free tier)</span> : null}
+              {setupSteps(a) && (
+                <details style={{ margin: "2px 0 4px" }}>
+                  <summary style={{ cursor: "pointer", color: "var(--cyan)", fontSize: 12 }}>How to set it up</summary>
+                  <ol style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+                    {setupSteps(a)!.map((step, si) => (
+                      <li key={si}>
+                        {step.split(/`([^`]+)`/).map((part, pi) =>
+                          pi % 2 ? (
+                            <code key={pi} style={{ fontSize: 11 }}>
+                              {part}
+                            </code>
+                          ) : (
+                            part
+                          ),
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              )}
             </li>
           );
         })}

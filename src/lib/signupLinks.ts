@@ -28,6 +28,7 @@ const LINKS: Array<[RegExp, string, string]> = [
   [/alpaca/i, "Alpaca (paper trading is free)", "https://app.alpaca.markets/signup"],
   [/alpha ?vantage/i, "Alpha Vantage", "https://www.alphavantage.co/support/#api-key"],
   [/slack/i, "Slack app", "https://api.slack.com/apps"],
+  [/teams|entra|azure ad/i, "Microsoft Teams (Entra app registration)", "https://entra.microsoft.com"],
   [/discord/i, "Discord developer portal", "https://discord.com/developers/applications"],
   [/notion/i, "Notion integration", "https://www.notion.so/my-integrations"],
   [/linear/i, "Linear API key", "https://linear.app/settings/api"],
@@ -56,4 +57,35 @@ export function signupLink(a: AccountNeeded): { name: string; url?: string } {
   }
   const url = a.signup_url && /^https:\/\/[^\s"'<>]+$/.test(a.signup_url) ? a.signup_url : undefined;
   return { name: a.service, url };
+}
+
+/** One-time setup for services that need more than an API key. Copied from the components' own READMEs
+ *  (slack_agent_request_sensor, teams_run_request_sensor) so it never drifts into guesswork. */
+const SETUP: Array<[RegExp, string[]]> = [
+  [
+    /slack/i,
+    [
+      "Create an app at api.slack.com/apps (From scratch), or reuse one already in your workspace.",
+      "OAuth & Permissions → Bot Token Scopes: `chat:write`. For a bot that listens in a channel, also `channels:history` (`groups:history` for a private channel), `reactions:write` and `users:read.email`.",
+      "Leave Event Subscriptions off: the sensor polls the channel, so no public URL or Socket Mode is needed.",
+      "Install the app to your workspace (reinstall whenever you add a scope) and copy the Bot User OAuth Token (xoxb-…).",
+      "Invite the bot to each channel: `/invite @your-bot`. It can only read channels it's a member of, even public ones.",
+      "Set `SLACK_BOT_TOKEN` locally (export or .env) and in Dagster+ under Deployment → Environment variables.",
+    ],
+  ],
+  [
+    /teams|entra|azure ad/i,
+    [
+      "Entra ID → App registrations → New registration.",
+      "API permissions (delegated): `ChannelMessage.Read.All`, `ChannelMessage.Send`, `User.Read.All`, `offline_access`; then grant admin consent.",
+      "Certificates & secrets → New client secret.",
+      "Add a dedicated bot user to the team, then sign in as it once (e.g. MSAL device-code flow) to get the first refresh token.",
+      "Set `TEAMS_TENANT_ID`, `TEAMS_CLIENT_ID`, `TEAMS_CLIENT_SECRET` and `TEAMS_REFRESH_TOKEN` (locally and in Dagster+), and give the components a durable `oauth_state_dir` for rotated tokens.",
+    ],
+  ],
+];
+
+export function setupSteps(a: AccountNeeded): string[] | null {
+  const hit = SETUP.find(([re]) => re.test(a.service));
+  return hit ? hit[1] : null;
 }
