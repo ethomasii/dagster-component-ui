@@ -333,7 +333,7 @@ const PLAYBOOKS: Playbook[] = [
     name: "docs-chatbot",
     match: /chat ?bot|\b(slack|teams) bot\b|\bq ?& ?a bot\b|\bask (our|the) (docs|documentation|wiki|handbook)\b|answers? questions? (from|about|using) (our |the )?(docs|documentation|wiki|handbook|knowledge base|runbooks)|understands? (our |the )?(docs|documentation)|knowledge base|\brag\b/i,
     hint:
-      "Docs chatbot: follow the '### Chat bots over docs or a knowledge base' chain (sitemap_crawler_ingestion or a docs connector -> context_engineering_pipeline per_step_ops -> knowledge_graph_builder on <kb>_chunks -> hybrid_knowledge_search_server -> chat agent with slack_chat_tools + search MCP -> slack_reply + slack_agent_request_sensor (or the teams_* trio) -> knowledge_base_eval + weekly cron_schedule). The docs_chatbot quickstart is the worked example. Fill preview with component chatbot.",
+      "Docs chatbot: follow the '### Chat bots over docs or a knowledge base' chain (sitemap_crawler_ingestion or a docs connector -> context_engineering_pipeline per_step_ops -> knowledge_graph_builder on <kb>_chunks -> hybrid_knowledge_search_server -> chat agent with slack_chat_tools + search MCP -> slack_reply + slack_agent_request_sensor (or the teams_* trio) -> knowledge_base_eval + weekly cron_schedule). The docs_chatbot quickstart is the worked example. Ask for the channel ID if not given; always list the Slack app (or Teams Entra app) in accounts_needed. Fill preview with component chatbot.",
     boost_components: [
       "sitemap_crawler_ingestion",
       "context_engineering_pipeline",
@@ -711,6 +711,10 @@ When the user wants a bot that answers questions from documentation, a wiki, a h
 6. \`slack_chat_tools\` + \`slack_reply\` + \`slack_agent_request_sensor\` (asset_selection [answer, reply]); for Teams use \`teams_chat_tools\`, \`teams_reply\`, \`teams_agent_request_sensor\`.
 7. \`knowledge_base_eval\` with a short golden_set, and a weekly \`cron_schedule\` to re-crawl and rebuild.
 Mention that the vector store and graph files need shared storage on Serverless. Fill \`preview\` with \`component: "chatbot"\` and a sample thread.
+
+Setup the user must get right (blocking questions when missing):
+- **Which channel.** If the user didn't give one, ask. \`slack_agent_request_sensor\` needs the channel ID (e.g. C0123ABCDEF), not "#name": say in \`why\` that it's at the bottom of the channel's details (click the channel name). Several channels: \`slack_channel_ids\`. Teams: ask for the team ID and channel ID (\`teams_team_id\`, \`teams_channel_id\` like 19:xxx@thread.tacv2; Teams -> channel -> ... -> Get link to channel).
+- **The Slack app.** Always put \`{service: "Slack app", env_var: "SLACK_BOT_TOKEN"}\` in \`accounts_needed\` (Teams: \`{service: "Microsoft Teams (Entra app registration)", env_var: "TEAMS_CLIENT_ID"}\`), also while asking questions: the widget shows the exact setup steps under it (scopes, install, invite the bot). Don't repeat those steps in the summary. Add one assumption: the bot polls the channel, so no Events API, public URL or Socket Mode is needed, and it answers only in channels it has been invited to.
 
 ### Websites that aren't dashboards (static_site)
 
