@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { OPEN_DCC_WIDGET_EVENT, type OpenDccWidgetDetail } from "../lib/openDccWidget";
 import { loadStoredThread, saveStoredThread } from "../lib/dccAgentThreadStore";
-import { loadTemplate, previewTemplateUrl, renderPreview, type DashboardPreview } from "../lib/dashboardPreview";
+import { loadTemplate, previewIsLocal, previewTemplateUrl, renderPreview, type DashboardPreview } from "../lib/dashboardPreview";
 import { signupLink, type AccountNeeded } from "../lib/signupLinks";
 import { buildScaffoldScript } from "../lib/scaffoldScript";
 import {
@@ -1101,11 +1101,13 @@ function DashboardPreviewCard({
   const isReport = preview.component === "pdf_report";
   const isSite = preview.component === "static_site";
   const isChat = preview.component === "chatbot";
+  const media = preview.component === "transcript" || preview.component === "audio" || preview.component === "video" ? preview.component : null;
+  const mediaLabel = media === "transcript" ? "Transcript" : media === "audio" ? "Audio" : media === "video" ? "Video storyboard" : "";
 
   useEffect(() => {
     let cancelled = false;
     setError(null);
-    (isChat ? Promise.resolve("") : loadTemplate(previewTemplateUrl(preview)))
+    (previewIsLocal(preview) ? Promise.resolve("") : loadTemplate(previewTemplateUrl(preview)))
       .then((tpl) => {
         if (!cancelled) setHtml(renderPreview(tpl, preview));
       })
@@ -1146,7 +1148,7 @@ function DashboardPreviewCard({
   return (
     <section className="dcc-fade-in">
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <div style={sectionTitleStyle}>{isReport ? "PDF report preview (sample data)" : isSite ? "Website preview (sample data)" : isChat ? "Chatbot preview (sample conversation)" : "Preview (sample data)"}</div>
+        <div style={sectionTitleStyle}>{isReport ? "PDF report preview (sample data)" : isSite ? "Website preview (sample data)" : isChat ? "Chatbot preview (sample conversation)" : media ? `${mediaLabel} preview (sample)` : "Preview (sample data)"}</div>
         {html && (
           <button
             type="button"
@@ -1173,12 +1175,12 @@ function DashboardPreviewCard({
         <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "6px 0 0" }}>Couldn't load the preview: {error}</p>
       ) : html ? (
         <iframe
-          title={isReport ? "PDF report preview" : isSite ? "Website preview" : isChat ? "Chatbot preview" : "Dashboard preview"}
+          title={isReport ? "PDF report preview" : isSite ? "Website preview" : isChat ? "Chatbot preview" : media ? `${mediaLabel} preview` : "Dashboard preview"}
           sandbox="allow-scripts allow-popups"
           srcDoc={html}
           style={{
             width: "100%",
-            height: isReport || isSite ? 560 : 460,
+            height: isReport || isSite || media ? 560 : 460,
             marginTop: 6,
             border: "1px solid var(--border)",
             borderRadius: 8,
@@ -1192,8 +1194,26 @@ function DashboardPreviewCard({
       )}
       {onAskRestyle && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 6, alignItems: "center" }}>
-          <span style={{ fontSize: 11, color: "var(--text-muted)", marginRight: 2 }}>{isChat ? "Change it:" : "Change the look:"}</span>
-          {isChat ? (
+          <span style={{ fontSize: 11, color: "var(--text-muted)", marginRight: 2 }}>{isChat || media ? "Change it:" : "Change the look:"}</span>
+          {media === "transcript" ? (
+            <>
+              {chip("Add action items", "Also pull out action items and owners from each transcript.")}
+              {chip("Label speakers by name", "Label speakers by name instead of Speaker 1 / Speaker 2.")}
+              {chip("Send to Slack", "Post each transcript's summary and action items to Slack.")}
+            </>
+          ) : media === "audio" ? (
+            <>
+              {chip("Two hosts", "Make it a two-host conversation instead of one narrator.")}
+              {chip("Different voice", "Use a different, warmer voice.")}
+              {chip("Shorter episode", "Keep each episode under 3 minutes.")}
+            </>
+          ) : media === "video" ? (
+            <>
+              {chip("Vertical 9:16", "Make the videos vertical (9:16) for Reels and Shorts.")}
+              {chip("Add narration", "Add a voice-over narration to each clip.")}
+              {chip("From product photos", "Animate our product photos instead of generating from text.")}
+            </>
+          ) : isChat ? (
             <>
               {chip("Use Teams instead", "Make it a Microsoft Teams bot instead of Slack.")}
               {chip("Shorter answers", "Make the bot's answers shorter, with one code snippet at most.")}
