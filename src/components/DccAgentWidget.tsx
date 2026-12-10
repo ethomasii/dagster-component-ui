@@ -261,6 +261,14 @@ type DccAgentChat = ReturnType<typeof useDccAgentChat>;
  *  floating panel's fixed-size container and the standalone page's
  *  full-height one; only the surrounding chrome differs between them. */
 export function DccAgentChatPanel({ chat }: { chat: DccAgentChat }) {
+  // "Ask" starts a conversation; afterwards the button matches what the user is doing.
+  const lastAnswer = chat.thread[chat.thread.length - 1]?.answer;
+  const submitLabel =
+    chat.thread.length === 0
+      ? "Ask"
+      : (lastAnswer?.clarifying_questions?.length ?? 0) > 0
+        ? "Send answers"
+        : "Send";
   const bodyRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   /** Height the user dragged the message box to; auto-grow never shrinks below it. */
@@ -496,7 +504,7 @@ export function DccAgentChatPanel({ chat }: { chat: DccAgentChat }) {
             ) : (
               <Send size={12} aria-hidden />
             )}
-            Ask
+            {submitLabel}
           </button>
         </div>
       </form>
