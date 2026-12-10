@@ -323,6 +323,22 @@ const PLAYBOOKS: Playbook[] = [
     boost_components: ["market_data_ingestion", "technical_indicators", "tavily_ingestion"],
   },
   {
+    name: "docs-chatbot",
+    match: /chat ?bot|\b(slack|teams) bot\b|\bq ?& ?a bot\b|\bask (our|the) (docs|documentation|wiki|handbook)\b|answers? questions? (from|about|using) (our |the )?(docs|documentation|wiki|handbook|knowledge base|runbooks)|understands? (our |the )?(docs|documentation)|knowledge base|\brag\b/i,
+    hint:
+      "Docs chatbot: follow the '### Chat bots over docs or a knowledge base' chain (sitemap_crawler_ingestion or a docs connector -> context_engineering_pipeline per_step_ops -> knowledge_graph_builder on <kb>_chunks -> hybrid_knowledge_search_server -> chat agent with slack_chat_tools + search MCP -> slack_reply + slack_agent_request_sensor (or the teams_* trio) -> knowledge_base_eval + weekly cron_schedule). The docs_chatbot quickstart is the worked example. Fill preview with component chatbot.",
+    boost_components: [
+      "sitemap_crawler_ingestion",
+      "context_engineering_pipeline",
+      "knowledge_graph_builder",
+      "hybrid_knowledge_search_server",
+      "slack_agent_request_sensor",
+      "slack_reply",
+      "slack_chat_tools",
+      "knowledge_base_eval",
+    ],
+  },
+  {
     name: "static-website",
     match: /\b(blog|newsletter|articles?|directory|catalog(ue)?|listings?|leaderboard|hot or not|landing page|registration|sign[- ]?up (page|form)|changelog|release notes|map (site|page|website)|website|web ?site)\b/i,
     hint:
@@ -671,6 +687,18 @@ When a recommendation includes **pdf_report**, use \`template: report\` for anyt
 - Look changes work the same as for dashboards, and so does \`template_url\` for the user's own copy of pdf_report's template.html.j2 on GitHub.
 - Emailing the PDF: add smtp_send_asset.
 
+### Chat bots over docs or a knowledge base
+
+When the user wants a bot that answers questions from documentation, a wiki, a help center or other text ("a chatbot that understands our docs", "Slack bot for our runbooks", "ask our handbook in Teams"), build the same chain as the docs_chatbot quickstart (fetch_walkthrough is not needed; its README is at https://raw.githubusercontent.com/eric-thomas-dagster/dagster-component-templates/main/quickstarts/docs_chatbot/README.md):
+1. Source: \`sitemap_crawler_ingestion\` for a public site (sitemap_url; free, no key), or confluence_documents / notion_documents / google_drive_documents / github_documents for internal docs.
+2. \`context_engineering_pipeline\` with \`per_step_ops: true\` (chunk -> embed -> write_vector_store); id_column = the page url so answers can cite it.
+3. \`knowledge_graph_builder\` with \`upstream_asset_key: <kb>_chunks\` and steps starting at \`op: extract\` (reuses the same chunks), then resolve and write_graph. Optional for small corpora; say so.
+4. \`hybrid_knowledge_search_server\` (resource_key + mcp_server_resource_key) over the same vector collection and graph.
+5. A chat agent (anthropic_agent / openai_agent / litellm_agent) with \`mcp_servers: [{server_resource_key: slack_chat_mcp}, {server_resource_key: <search>_mcp}]\`, a system prompt that requires cited answers and forbids invented APIs.
+6. \`slack_chat_tools\` + \`slack_reply\` + \`slack_agent_request_sensor\` (asset_selection [answer, reply]); for Teams use \`teams_chat_tools\`, \`teams_reply\`, \`teams_agent_request_sensor\`.
+7. \`knowledge_base_eval\` with a short golden_set, and a weekly \`cron_schedule\` to re-crawl and rebuild.
+Mention that the vector store and graph files need shared storage on Serverless. Fill \`preview\` with \`component: "chatbot"\` and a sample thread.
+
 ### Websites that aren't dashboards (static_site)
 
 Use **static_site** (not html_dashboard) when the user wants a blog / newsletter / articles, a directory / catalog / listings finder / leaderboard ("Hot or Not", ranked lists), a landing page (event, camp or product, often with a sign-up or registration form), a changelog / release notes, or a map of places. Pick \`site_type\`: blog, directory, landing, changelog or map. KPI and insights pages with charts stay html_dashboard.
@@ -945,9 +973,9 @@ const ANSWER_TOOL = {
       preview: {
         type: "object",
         description:
-          "Live preview, ONLY when a recommendation includes html_dashboard, pdf_report with template: report, or static_site, and you are not asking clarifying_questions. The widget renders it with that component's real template. Clearly illustrative SAMPLE content shaped exactly like the planned page or report; style mirrors the defs_snippet.",
+          "Live preview, ONLY when a recommendation includes html_dashboard, pdf_report with template: report, static_site, or a chat bot (component: chatbot), and you are not asking clarifying_questions. The widget renders it with that component's real template. Clearly illustrative SAMPLE content shaped exactly like the planned page or report; style mirrors the defs_snippet.",
         properties: {
-          component: { type: "string", enum: ["html_dashboard", "pdf_report", "static_site"], description: "Which component this previews (default html_dashboard)." },
+          component: { type: "string", enum: ["html_dashboard", "pdf_report", "static_site", "chatbot"], description: "Which component this previews (default html_dashboard). chatbot: a Slack/Teams bot's sample thread." },
           site_type: { type: "string", enum: ["blog", "directory", "landing", "changelog", "map"], description: "static_site only: the site_type in the defs_snippet." },
           site: {
             type: "object",
@@ -977,7 +1005,7 @@ const ANSWER_TOOL = {
           document: {
             type: "object",
             description:
-              "static_site: blog {posts:[{title,date,author,summary,image,tags}]}; directory {items:[sample upstream rows, with the real column names]}; landing {hero{eyebrow,headline,subhead,cta{label,href},secondary},stats[{value,label}],features_title,features[{icon,title,body}],sections[{heading,body}],testimonials[{quote,name,role}],form{title,intro,action,submit_label,note,fields[{name,label,type,options,required}]},faq[{q,a}],cta{headline,body,label,href}}; changelog {entries:[{version,date,title,changes:[{type,text}]}]}; map {points:[{title,subtitle,summary,lat,lon,color}]}. 3-6 entries; use https://images.unsplash.com photo URLs only if you know real ones, else omit images. pdf_report: title, subtitle, summary, metrics[{label,value,delta,tone}], sections[{heading,body,bullets,table{columns,rows},sources,page_break}], tables[{title,columns,rows}] (a few sample rows of the upstream DataFrame), footer. html_dashboard: DOCUMENT_SCHEMA content: title, subtitle, summary, headline_metrics[{label,value,delta,tone}], items[{key,title,subtitle,badge,summary,sections[{heading,body,bullets}],sources[{title,url}], data_metrics[{label,value,tone}] (what item_data will show), series{type:'line',labels:[...],datasets:[{label,data:[numbers]}]} (what item_series will chart; <= 40 points)}], sections, footer.",
+              "chatbot: {platform:'slack'|'teams', bot_name, channel, messages:[{from:'user'|'bot', name, text, sources:[{title,url}]}]}: 2-3 realistic user questions and the bot's cited answers in Slack formatting (*bold*, `code`, ```blocks```, <url|title>), using only real page URLs you know exist. static_site: blog {posts:[{title,date,author,summary,image,tags}]}; directory {items:[sample upstream rows, with the real column names]}; landing {hero{eyebrow,headline,subhead,cta{label,href},secondary},stats[{value,label}],features_title,features[{icon,title,body}],sections[{heading,body}],testimonials[{quote,name,role}],form{title,intro,action,submit_label,note,fields[{name,label,type,options,required}]},faq[{q,a}],cta{headline,body,label,href}}; changelog {entries:[{version,date,title,changes:[{type,text}]}]}; map {points:[{title,subtitle,summary,lat,lon,color}]}. 3-6 entries; use https://images.unsplash.com photo URLs only if you know real ones, else omit images. pdf_report: title, subtitle, summary, metrics[{label,value,delta,tone}], sections[{heading,body,bullets,table{columns,rows},sources,page_break}], tables[{title,columns,rows}] (a few sample rows of the upstream DataFrame), footer. html_dashboard: DOCUMENT_SCHEMA content: title, subtitle, summary, headline_metrics[{label,value,delta,tone}], items[{key,title,subtitle,badge,summary,sections[{heading,body,bullets}],sources[{title,url}], data_metrics[{label,value,tone}] (what item_data will show), series{type:'line',labels:[...],datasets:[{label,data:[numbers]}]} (what item_series will chart; <= 40 points)}], sections, footer.",
           },
           style: {
             type: "object",

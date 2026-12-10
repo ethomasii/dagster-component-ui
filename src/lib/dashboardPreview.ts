@@ -30,7 +30,7 @@ export type SiteType = "blog" | "directory" | "landing" | "changelog" | "map";
 
 export type DashboardPreview = {
   /** Which component's template renders it: html_dashboard (default), pdf_report (template: report) or static_site. */
-  component?: "html_dashboard" | "pdf_report" | "static_site";
+  component?: "html_dashboard" | "pdf_report" | "static_site" | "chatbot";
   /** static_site only: which kind of site, plus the site-level fields and the options from its defs_snippet. */
   site_type?: SiteType;
   site?: { title?: string; tagline?: string; intro?: string; page_title?: string; footer?: string; logo_url?: string; nav?: Array<{ label: string; href: string }> };
@@ -97,6 +97,7 @@ export function previewTemplateUrl(preview: DashboardPreview): string {
 
 /** Render either kind of preview with its component's template. */
 export function renderPreview(template: string, preview: DashboardPreview, now = new Date()): string {
+  if (preview.component === "chatbot") return renderChatPreview(preview);
   if (preview.component === "static_site") return renderSitePreview(template, preview, now);
   return preview.component === "pdf_report"
     ? renderReportPreview(template, preview, now)
@@ -364,4 +365,60 @@ export function renderSitePreview(template: string, preview: DashboardPreview, n
     Object.assign(ctx, { kind: "landing", doc: d, page: { title: null } });
   }
   return makeEnv().renderString(template, ctx);
+}
+
+// ---------------------------------------------------------------------------------------------- chatbot
+
+/** A chat bot's answers live in Slack / Teams, not in a Dagster-rendered file, so there is no template to fetch:
+ *  this draws a sample thread in that app's style. Text gets Slack-style formatting (*bold*, `code`, <url|label>). */
+export function renderChatPreview(preview: DashboardPreview): string {
+  const doc = (preview.document ?? {}) as Row;
+  const teams = String(doc.platform ?? "slack").toLowerCase() === "teams";
+  const bot = escapeHtml(doc.bot_name ?? "docs-bot");
+  const channel = escapeHtml(doc.channel ?? (teams ? "General" : "ask-dagster"));
+  const accent = (preview.style?.accent && /^#[0-9a-fA-F]{3,8}$/.test(preview.style.accent) ? preview.style.accent : teams ? "#5b5fc7" : "#4f46e5");
+  const fmtMsg = (t: unknown) =>
+    escapeHtml(t ?? "")
+      .replace(/```([\s\S]*?)```/g, (_m, c) => `<pre>${c.replace(/^\n/, "")}</pre>`)
+      .replace(/`([^`\n]+)`/g, "<code>$1</code>")
+      .replace(/&lt;(https?:\/\/[^|&\s]+)\|([^&]+?)&gt;/g, '<a href="$1" target="_blank" rel="noopener">$2</a>')
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+      .replace(/\*\*(.+?)\*\*|\*([^*\n]+)\*/g, (_m, a, b) => `<strong>${a ?? b}</strong>`)
+      .replace(/\n/g, "<br>")
+      .replace(/<\/pre><br>/g, "</pre>")
+      .replace(/<pre>([\s\S]*?)<\/pre>/g, (_m, c) => `<pre>${c.replace(/<br>/g, "\n")}</pre>`);
+  const msgs = (Array.isArray(doc.messages) ? (doc.messages as Row[]) : []).map((m, i) => {
+    const isBot = String(m.from ?? "").toLowerCase() === "bot";
+    const name = escapeHtml(isBot ? doc.bot_name ?? "docs-bot" : m.name ?? "Teammate");
+    const sources = Array.isArray(m.sources) ? (m.sources as Row[]) : [];
+    const src = sources
+      .map((s) => ({ url: safeUrl(s.url), title: s.title ?? s.url }))
+      .filter((s) => s.url && /^https?:/.test(s.url))
+      .map((s) => `<a class="src" href="${escapeHtml(s.url)}" target="_blank" rel="noopener">${escapeHtml(s.title)}</a>`)
+      .join("");
+    const initials = name.replace(/&[^;]+;/g, "").split(/[\s-]+/).map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase();
+    return `<div class="msg${isBot ? " bot" : ""}${i > 0 && !teams ? " reply" : ""}">
+      <div class="av" ${isBot ? `style="background:${accent}"` : ""}>${isBot ? "&#9881;" : escapeHtml(initials)}</div>
+      <div class="b"><div class="who">${name}${isBot ? '<span class="app">APP</span>' : ""}<span class="t">${escapeHtml(m.time ?? `9:${String(14 + i * 2).padStart(2, "0")} AM`)}</span></div>
+      <div class="txt">${fmtMsg(m.text)}</div>${src ? `<div class="srcs">${src}</div>` : ""}</div></div>`;
+  });
+  const font = teams ? '"Segoe UI",-apple-system,sans-serif' : '-apple-system,BlinkMacSystemFont,"Segoe UI",Lato,sans-serif';
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 ${font};color:#1d1c1d;background:${teams ? "#f5f5f5" : "#fff"}}
+.banner{background:#f59e0b;color:#111;text-align:center;font:600 12px/1.4 sans-serif;padding:6px}
+.head{display:flex;align-items:center;gap:8px;padding:12px 18px;border-bottom:1px solid #e5e5e5;background:#fff;font-weight:800}
+.head .sub{font-weight:400;color:#616061;font-size:13px}
+.thread{padding:14px 10px}.msg{display:flex;gap:10px;padding:8px 10px;border-radius:8px}
+${teams ? ".msg{background:#fff;margin:0 0 10px;box-shadow:0 1px 2px rgba(0,0,0,.08)}.msg.bot{border-left:3px solid " + accent + "}" : ".msg:hover{background:#f8f8f8}.msg.reply{margin-left:22px;border-left:2px solid #e8e8e8;border-radius:0 8px 8px 0}"}
+.av{width:36px;height:36px;border-radius:${teams ? "50%" : "6px"};background:#7c8a99;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex:none}
+.b{min-width:0;flex:1}.who{font-weight:800;font-size:15px}.app{font-size:10px;font-weight:700;background:#e8e8e8;color:#616061;border-radius:3px;padding:1px 4px;margin-left:6px}
+.t{font-weight:400;color:#616061;font-size:12px;margin-left:8px}.txt{margin-top:2px;overflow-wrap:anywhere}
+a{color:#1264a3;text-decoration:none}a:hover{text-decoration:underline}
+code{background:#f3f3f3;border:1px solid #e0e0e0;border-radius:3px;padding:0 4px;font-size:13px;color:#c01343}
+pre{background:#f8f8f8;border:1px solid #e0e0e0;border-radius:6px;padding:8px 10px;font-size:12.5px;overflow:auto;white-space:pre;margin:6px 0}
+.srcs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.src{font-size:12px;border:1px solid #ddd;border-radius:999px;padding:2px 9px;background:#fff}
+.src::before{content:"\\1F4C4  "}
+</style></head><body><div class="banner">Preview with sample questions: the real bot answers from your indexed docs</div>
+<div class="head">${teams ? "" : "#"}${channel} <span class="sub">${teams ? "Microsoft Teams" : "Slack"} · @${bot}</span></div>
+<div class="thread">${msgs.join("\n") || '<p style="color:#616061">No sample messages.</p>'}</div></body></html>`;
 }
