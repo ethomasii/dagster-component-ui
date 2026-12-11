@@ -638,6 +638,7 @@ You will receive the FULL candidate catalog (each line: name, category, vendor, 
 5. **Smallest set that solves the intent.** Never more than 5 components.
 6. **Do NOT invent component names.** Only pick from the candidate catalog.
 7. **agentic_pipeline \`op: extract\` steps are \`strict\` by default, and a strict step rejects a required boolean field at load time** (a model that leaves out a false value would fail the whole run). For a yes/no flag such as \`significant\`, either set \`strict: false\` on that step or make the field a string enum (\`significant_true\`/\`significant_false\`) and filter on that.
+8. **Give extract steps room: current Claude models always think, and the thinking counts against \`max_tokens\`.** Use \`max_tokens: 16000\` for a step that writes a dashboard/report document and at least 4000 for a small one (a yes/no alert, a few fields); a smaller budget cuts the answer off mid-tool-call.
 
 If include_shell_script is set, the shell script scaffolds a fresh project and adds each component:
   uvx create-dagster project my_project --uv-sync
