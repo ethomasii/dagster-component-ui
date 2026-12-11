@@ -4,6 +4,7 @@ import { loadStoredThread, saveStoredThread } from "../lib/dccAgentThreadStore";
 import { loadTemplate, previewIsLocal, previewTemplateUrl, renderPreview, type DashboardPreview } from "../lib/dashboardPreview";
 import { setupSteps, signupLink, type AccountNeeded } from "../lib/signupLinks";
 import { buildDeployScript, buildScaffoldScript } from "../lib/scaffoldScript";
+import { createShare, deleteShare, threadToMarkdown, type ShareInfo } from "../lib/dccAgentShare";
 import {
   Sparkles,
   X,
@@ -15,6 +16,8 @@ import {
   Maximize2,
   Minimize2,
   ExternalLink,
+  Link2,
+  FileText,
 } from "lucide-react";
 
 /**
@@ -102,7 +105,7 @@ const STARTER_PROMPTS = [
   "Score customer churn nightly with XGBoost, write predictions to Postgres",
 ];
 
-type ThreadItem = {
+export type ThreadItem = {
   question: string;
   answer: AgentResponse;
   /** True when this exchange intentionally did NOT inherit the
@@ -394,6 +397,8 @@ export function DccAgentChatPanel({ chat }: { chat: DccAgentChat }) {
         )}
       </div>
 
+      {chat.thread.length > 0 && !chat.loading && <ChatShareBar thread={chat.thread} />}
+
       {/* Footer input */}
       <form
         onSubmit={(e) => {
@@ -496,6 +501,114 @@ export function DccAgentChatPanel({ chat }: { chat: DccAgentChat }) {
         </div>
       </form>
     </>
+  );
+}
+
+/** "Copy as Markdown" and "Share link" for the conversation so far. A share is a frozen snapshot:
+ *  messages sent after it don't reach the link (sharing again makes a new one). */
+function ChatShareBar({ thread }: { thread: ThreadItem[] }) {
+  const [share, setShare] = useState<{ info: ShareInfo; length: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
+  const flash = (text: string, error = false) => {
+    setNote({ text, error });
+    if (!error) window.setTimeout(() => setNote((n) => (n?.text === text ? null : n)), 2500);
+  };
+  const copy = async (text: string, done: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      flash(done);
+    } catch {
+      flash("Couldn't reach the clipboard; select and copy the link below.", true);
+    }
+  };
+  const doShare = async () => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const info = await createShare(thread);
+      setShare({ info, length: thread.length });
+      await copy(info.url, "Link copied. Anyone with it can read this conversation.");
+    } catch (e: any) {
+      flash(e?.message || String(e), true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const stopSharing = async () => {
+    if (!share) return;
+    setBusy(true);
+    try {
+      await deleteShare(share.info);
+      setShare(null);
+      flash("Stopped sharing. The link no longer works.");
+    } catch (e: any) {
+      flash(e?.message || String(e), true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const stale = share && share.length !== thread.length;
+  return (
+    <div style={{ borderTop: "1px solid var(--border)", padding: "6px 10px", display: "flex", flexDirection: "column", gap: 6 }}>
+      <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+        <button type="button" style={shareButtonStyle} onClick={() => void copy(threadToMarkdown(thread), "Conversation copied as Markdown.")}>
+          <FileText size={12} aria-hidden /> Copy as Markdown
+        </button>
+        <button type="button" style={shareButtonStyle} disabled={busy} onClick={() => void doShare()}>
+          {busy ? <Loader2 size={12} className="spin" aria-hidden /> : <Link2 size={12} aria-hidden />}
+          {share ? (stale ? "Share updated link" : "Share again") : "Share link"}
+        </button>
+        {note && (
+          <span style={{ fontSize: 11, color: note.error ? "var(--error)" : "var(--text-muted)" }}>{note.text}</span>
+        )}
+      </div>
+      {share && (
+        <div style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 11, color: "var(--text-muted)" }}>
+          <input
+            readOnly
+            value={share.info.url}
+            onFocus={(e) => e.currentTarget.select()}
+            aria-label="Share link"
+            style={{
+              flex: 1,
+              minWidth: 0,
+              fontSize: 11,
+              padding: "4px 6px",
+              borderRadius: 6,
+              border: "1px solid var(--border)",
+              background: "var(--bg-elevated)",
+              color: "var(--text)",
+            }}
+          />
+          <button type="button" style={shareButtonStyle} onClick={() => void copy(share.info.url, "Link copied.")}>
+            <Copy size={12} aria-hidden /> Copy
+          </button>
+          <button type="button" style={shareButtonStyle} disabled={busy} onClick={() => void stopSharing()}>
+            <X size={12} aria-hidden /> Stop sharing
+          </button>
+        </div>
+      )}
+      {stale && (
+        <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
+          The link shows the conversation as it was when you shared it. Share again to include newer messages.
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** A conversation shown read-only (the shared-link page): same rendering as the chat, no input. */
+export function DccAgentReadOnlyThread({ thread }: { thread: ThreadItem[] }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      {thread.map((item, i) => (
+        <div key={i} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {item.newSession && <NewSessionDivider />}
+          <AnswerBlock item={item} scaffoldDisabled={false} />
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -1476,6 +1589,20 @@ const mutedLabelStyle: React.CSSProperties = {
   color: "var(--text-muted)",
   marginBottom: 3,
   fontWeight: 600,
+};
+
+const shareButtonStyle: React.CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 4,
+  padding: "4px 8px",
+  fontSize: 11,
+  borderRadius: 6,
+  border: "1px solid var(--border)",
+  background: "transparent",
+  color: "var(--text-muted)",
+  cursor: "pointer",
+  whiteSpace: "nowrap",
 };
 
 const starterChipStyle: React.CSSProperties = {
