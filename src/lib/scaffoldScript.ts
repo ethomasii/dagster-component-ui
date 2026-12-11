@@ -17,9 +17,9 @@ const CLI = "uvx --from dagster-community-components-cli";
  *  project fails to load unless those are installed too. */
 function yamlTypeIds(snippet: string): string[] {
   const ids: string[] = [];
-  for (const m of snippet.matchAll(/^\s*type\s*:\s*["']?dagster_(?:community_components|component_templates)\.(?:[\w.]+\.)?(\w+Component)\b/gm)) {
+  for (const m of snippet.matchAll(/^\s*type\s*:\s*["']?dagster_(?:community_components|component_templates)\.(?:[\w.]+\.)?([A-Z]\w*)\b/gm)) {
     const cls = m[1];
-    ids.push((classIds as Record<string, string>)[cls] ?? cls.slice(0, -"Component".length).replace(/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/g, "_").toLowerCase());
+    ids.push((classIds as Record<string, string>)[cls] ?? cls.replace(/Component$/, "").replace(/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/g, "_").toLowerCase());
   }
   return ids;
 }
@@ -71,7 +71,7 @@ function envVars(snippets: string[]): string[] {
 /** The components are installed as files in this project, so point `type:` at the local copies (the CLI
  *  re-exports each class from src/<pkg>/components/) rather than the PyPI package, which isn't installed. */
 function localTypes(snippet: string, pkg: string): string {
-  return snippet.replace(/^(\s*type\s*:\s*["']?)dagster_(?:community_components|component_templates)\.(?:[\w.]+\.)?(\w+Component)\b/gm, `$1${pkg}.components.$2`);
+  return snippet.replace(/^(\s*type\s*:\s*["']?)dagster_(?:community_components|component_templates)\.(?:[\w.]+\.)?([A-Z]\w*)\b/gm, `$1${pkg}.components.$2`);
 }
 
 const pkgName = (project: string) => project.replace(/[^a-z0-9_]/gi, "_").replace(/^_+|_+$/g, "").toLowerCase() || "my_project";
