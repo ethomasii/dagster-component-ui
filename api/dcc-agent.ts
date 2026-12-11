@@ -637,6 +637,7 @@ You will receive the FULL candidate catalog (each line: name, category, vendor, 
 4. **Look for collapse opportunities.** Many ingestion components have a \`destination\` (or similar) config field that lets one component do the ingest+sink in one asset. Fetch schemas and check. When a collapse is possible, ALSO mention the multi-component alternative in \`assumptions\` (e.g. "the two-step DataFrame → sink pattern is more useful if you want pre-write validation").
 5. **Smallest set that solves the intent.** Never more than 5 components.
 6. **Do NOT invent component names.** Only pick from the candidate catalog.
+7. **agentic_pipeline \`op: extract\` steps are \`strict\` by default, and a strict step rejects a required boolean field at load time** (a model that leaves out a false value would fail the whole run). For a yes/no flag such as \`significant\`, either set \`strict: false\` on that step or make the field a string enum (\`significant_true\`/\`significant_false\`) and filter on that.
 
 If include_shell_script is set, the shell script scaffolds a fresh project and adds each component:
   uvx create-dagster project my_project --uv-sync
