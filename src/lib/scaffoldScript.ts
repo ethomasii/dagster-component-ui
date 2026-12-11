@@ -199,6 +199,9 @@ export function buildDeployScript(recs: ScaffoldRec[], opts: DeployOptions): str
           "# Serverless loads its own OpenTelemetry layer (protobuf 6.x) first; newer grpcio-health-checking is built",
           "# for protobuf 7 and the code server crash-loops on start. Keep protobuf (and so gRPC) on 6.x.",
           'uv add -q "protobuf>=6,<7"',
+          "# Its older typing_extensions also shadows the project's, and anyio 4.15+ imports typing_extensions.sentinel",
+          "# (MCP clients and many async SDKs use anyio), so keep anyio below 4.15.",
+          'uv add -q "anyio>=4.9,<4.15"',
         ]),
     hybrid
       ? "uv run dg plus deploy configure hybrid --git-provider github   # asks for the agent platform and registry"
