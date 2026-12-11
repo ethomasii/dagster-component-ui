@@ -34,6 +34,7 @@
  *   ANTHROPIC_API_KEY   — required, server-side only
  *   DCC_AGENT_MODEL     — optional override; default claude-sonnet-5-5
  */
+import { checkAnswer } from "./_answerCheck";
 import Anthropic from "@anthropic-ai/sdk";
 
 // ── Manifest + docs cache ─────────────────────────────────────────────
@@ -1324,6 +1325,8 @@ export default async function handler(req: any, res: any) {
     let readmeSearches = 0;
     let skillRefsFetched = 0;
     let finalAnswer: ToolInput | null = null;
+    let answerToolId = "";
+    let repairsLeft = 1; // one self-check repair round before the answer goes out
 
     // tool_choice: {type: "any"}/{type: "tool"} is REJECTED (400) on the current model
     // generation (Claude Opus 5.5 / Sonnet 5.5 / Fable 5.1 / 5.2) — forced tool use was
@@ -1454,6 +1457,7 @@ export default async function handler(req: any, res: any) {
         if (fetchKey) fetchedKeys.add(fetchKey);
         if (b.name === ANSWER_TOOL.name) {
           finalAnswer = b.input as ToolInput;
+          answerToolId = b.id;
           // No tool_result needed — this is the terminal call.
         } else if (b.name === FETCH_SCHEMA_TOOL.name) {
           const requestedName = (b.input?.component_name || "").toString();
@@ -1538,6 +1542,30 @@ export default async function handler(req: any, res: any) {
         }
       }
 
+      if (finalAnswer && repairsLeft > 0) {
+        // Check the answer the way `dg check defs` would (YAML, required fields, placeholders,
+        // inputs nothing creates) and give the model one chance to fix it.
+        const problems = await checkAnswer(finalAnswer as any, async (name) => {
+          const c = componentsByName.get(name);
+          return c ? loadComponentSchema(c) : null;
+        }).catch(() => [] as string[]);
+        if (problems.length) {
+          repairsLeft -= 1;
+          emit("progress", { message: `Checking the answer: fixing ${problems.length} problem(s)…` });
+          toolResults.push({
+            type: "tool_result",
+            tool_use_id: answerToolId,
+            is_error: true,
+            content:
+              "This answer would fail `dg check defs` or leave the pipeline incomplete:\n- " +
+              problems.join("\n- ") +
+              "\nCall answer(...) again with every problem fixed. Keep everything else the same.",
+          });
+          finalAnswer = null;
+          messages.push({ role: "user", content: toolResults });
+          continue;
+        }
+      }
       if (finalAnswer) break;
 
       // Feed tool_results back to Claude for the next turn.
