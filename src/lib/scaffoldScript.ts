@@ -169,6 +169,13 @@ export function buildDeployScript(recs: ScaffoldRec[], opts: DeployOptions): str
     "# 7. Add the deploy config + workflow on a branch, so the first deploy is a branch deployment",
     "git switch -c dagster-plus-deploy",
     "uv add -q dagster-cloud   # the Dagster+ build requires it",
+    ...(hybrid
+      ? []
+      : [
+          "# Serverless loads its own OpenTelemetry layer (protobuf 6.x) first; newer grpcio-health-checking is built",
+          "# for protobuf 7 and the code server crash-loops on start. Keep protobuf (and so gRPC) on 6.x.",
+          'uv add -q "protobuf>=6,<7"',
+        ]),
     hybrid
       ? "uv run dg plus deploy configure hybrid --git-provider github   # asks for the agent platform and registry"
       : "uv run dg plus deploy configure serverless --git-provider github",
