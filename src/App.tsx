@@ -21,6 +21,7 @@ import { BlogIndex } from "./pages/BlogIndex";
 import { BlogDetail } from "./pages/BlogDetail";
 import { UnifiedSearch } from "./pages/UnifiedSearch";
 import { DccAgentStandalonePage } from "./pages/DccAgentStandalonePage";
+import { DccAgentSharedPage } from "./pages/DccAgentSharedPage";
 
 export default function App() {
   return (
@@ -47,6 +48,7 @@ export default function App() {
           <Route path="/c/:id" element={<ComponentDetail />} />
           <Route path="/search" element={<UnifiedSearch />} />
           <Route path="/dcc-agent" element={<DccAgentStandalonePage />} />
+          <Route path="/dcc-agent/share/:id" element={<DccAgentSharedPage />} />
         </Routes>
       </Layout>
     </CatalogProvider>
