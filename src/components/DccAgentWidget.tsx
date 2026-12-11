@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { OPEN_DCC_WIDGET_EVENT, type OpenDccWidgetDetail } from "../lib/openDccWidget";
 import { loadStoredThread, saveStoredThread } from "../lib/dccAgentThreadStore";
-import { loadTemplate, previewIsLocal, previewTemplateUrl, renderPreview, type DashboardPreview } from "../lib/dashboardPreview";
+import { loadDashboardAssets, loadTemplate, needsDashboardAssets, previewIsLocal, previewTemplateUrl, renderPreview, type DashboardPreview } from "../lib/dashboardPreview";
 import { setupSteps, signupLink, type AccountNeeded } from "../lib/signupLinks";
 import { buildDeployScript, buildScaffoldScript } from "../lib/scaffoldScript";
 import { createShare, deleteShare, threadToMarkdown, type ShareInfo } from "../lib/dccAgentShare";
@@ -1232,9 +1232,12 @@ function DashboardPreviewCard({
   useEffect(() => {
     let cancelled = false;
     setError(null);
-    (previewIsLocal(preview) ? Promise.resolve("") : loadTemplate(previewTemplateUrl(preview)))
-      .then((tpl) => {
-        if (!cancelled) setHtml(renderPreview(tpl, preview));
+    Promise.all([
+      previewIsLocal(preview) ? Promise.resolve("") : loadTemplate(previewTemplateUrl(preview)),
+      needsDashboardAssets(preview) ? loadDashboardAssets() : Promise.resolve(undefined),
+    ])
+      .then(([tpl, assets]) => {
+        if (!cancelled) setHtml(renderPreview(tpl, preview, new Date(), assets));
       })
       .catch((e: unknown) => {
         if (!cancelled) setError(e instanceof Error ? e.message : String(e));
