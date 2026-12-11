@@ -74,6 +74,13 @@ function localTypes(snippet: string, pkg: string): string {
   return snippet.replace(/^(\s*type\s*:\s*["']?)dagster_(?:community_components|component_templates)\.(?:[\w.]+\.)?([A-Z]\w*)\b/gm, `$1${pkg}.components.$2`);
 }
 
+/** YAML 1.1 (what Dagster's loader follows) reads a bare `on:`, `off:`, `yes:` or `no:` key as a boolean, so a
+ *  component field named `on` (dataframe_join, lookup, document_merger) arrives as `True` and fails validation.
+ *  Quote those keys. */
+function quoteBooleanKeys(snippet: string): string {
+  return snippet.replace(/^(\s*)(on|off|yes|no|On|Off|Yes|No|ON|OFF|YES|NO)(\s*):(?=\s|$)/gm, '$1"$2"$3:');
+}
+
 const pkgName = (project: string) => project.replace(/[^a-z0-9_]/gi, "_").replace(/^_+|_+$/g, "").toLowerCase() || "my_project";
 
 /** create-dagster, component installs and one defs.yaml per component. Returns the lines and the env vars read. */
@@ -100,7 +107,7 @@ function scaffoldBody(recs: ScaffoldRec[], pkg: string): { lines: string[]; vars
     lines.push("", "# 2. Configure them: one defs.yaml per component");
     for (const r of withYaml) {
       const dir = `src/${pkg}/defs/${defsFolder(r, taken)}`;
-      lines.push(`mkdir -p ${dir}`, `cat > ${dir}/defs.yaml <<'YAML'`, localTypes(r.defs_snippet, pkg).trimEnd(), "YAML", "");
+      lines.push(`mkdir -p ${dir}`, `cat > ${dir}/defs.yaml <<'YAML'`, quoteBooleanKeys(localTypes(r.defs_snippet, pkg)).trimEnd(), "YAML", "");
     }
   }
   return { lines, vars: envVars(withYaml.map((r) => r.defs_snippet)) };
