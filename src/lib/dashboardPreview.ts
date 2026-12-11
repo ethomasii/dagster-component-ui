@@ -26,7 +26,21 @@ export type DashboardPreviewStyle = {
   page_size?: "LETTER" | "A4" | "LEGAL" | "TABLOID";
 };
 
-export type SiteType = "blog" | "directory" | "landing" | "changelog" | "map";
+export type SiteType = "blog" | "directory" | "landing" | "changelog" | "map" | "dashboard";
+const STATIC_SITE_BASE = STATIC_SITE_TEMPLATE_URL.replace(/template\.html\.j2$/, "");
+
+/** dashboard previews: the page script and the defaults the component's model_dump fills in (shipped beside the template). */
+export type DashboardAssets = { js: string; defaults: { config?: Row; tile?: Row; filter?: Row } };
+
+export function loadDashboardAssets(): Promise<DashboardAssets> {
+  return Promise.all([loadTemplate(STATIC_SITE_BASE + "dashboard.js"), loadTemplate(STATIC_SITE_BASE + "dashboard_defaults.json")]).then(
+    ([js, defaults]) => ({ js, defaults: JSON.parse(defaults) }),
+  );
+}
+
+export function needsDashboardAssets(preview: DashboardPreview): boolean {
+  return preview.component === "static_site" && preview.site_type === "dashboard";
+}
 
 export type DashboardPreview = {
   /** Which component's template renders it: html_dashboard (default), pdf_report (template: report) or static_site. */
@@ -34,7 +48,9 @@ export type DashboardPreview = {
   /** static_site only: which kind of site, plus the site-level fields and the options from its defs_snippet. */
   site_type?: SiteType;
   site?: { title?: string; tagline?: string; intro?: string; page_title?: string; footer?: string; logo_url?: string; nav?: Array<{ label: string; href: string }> };
-  options?: { filters?: string[]; sort_by?: string[]; fields?: string[]; rank_by?: string; noun?: string; columns?: Record<string, string> };
+  options?: { filters?: string[]; sort_by?: string[]; fields?: string[]; rank_by?: string; noun?: string; columns?: Record<string, string>;
+    /** site_type dashboard: the defs_snippet's dashboard block (time_column, filters, tiles, ...). */
+    dashboard?: Row };
   /** Sample dashboard document (html_dashboard DOCUMENT_SCHEMA, plus per-item data_metrics / series). */
   document: Record<string, unknown> & { items?: Array<Record<string, unknown>> };
   /** The same style values the html_dashboard defs_snippet uses. */
@@ -96,12 +112,12 @@ export function previewTemplateUrl(preview: DashboardPreview): string {
 }
 
 /** Render either kind of preview with its component's template. */
-export function renderPreview(template: string, preview: DashboardPreview, now = new Date()): string {
+export function renderPreview(template: string, preview: DashboardPreview, now = new Date(), assets?: DashboardAssets): string {
   if (preview.component === "chatbot") return renderChatPreview(preview);
   if (preview.component === "transcript") return renderTranscriptPreview(preview);
   if (preview.component === "audio") return renderAudioPreview(preview);
   if (preview.component === "video") return renderVideoPreview(preview);
-  if (preview.component === "static_site") return renderSitePreview(template, preview, now);
+  if (preview.component === "static_site") return renderSitePreview(template, preview, now, assets);
   return preview.component === "pdf_report"
     ? renderReportPreview(template, preview, now)
     : renderDashboardPreview(template, preview, now);
@@ -240,7 +256,7 @@ const dateLabel = (v: unknown): string => {
 const title = (k: string) => k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
 /** Render one page of a static_site with its real template: the main page of each site type. */
-export function renderSitePreview(template: string, preview: DashboardPreview, now = new Date()): string {
+export function renderSitePreview(template: string, preview: DashboardPreview, now = new Date(), assets?: DashboardAssets): string {
   const doc = (preview.document ?? {}) as Row;
   const style = preview.style ?? {};
   const site = preview.site ?? {};
@@ -273,7 +289,12 @@ export function renderSitePreview(template: string, preview: DashboardPreview, n
     preview_banner: "Preview with sample data: your pipeline fills in real data on every run",
   };
 
-  if (kind === "blog") {
+  if (kind === "dashboard") {
+    if (!assets) throw new Error("dashboard preview needs dashboard.js");
+    const { cfg, data } = dashboardPreviewData(opt.dashboard ?? {}, doc, assets.defaults, now);
+    Object.assign(ctx, { kind: "dashboard", page: { title: (doc.page_title as string) ?? site.page_title }, dashboard: cfg, dashboard_data: data,
+                         dashboard_js: assets.js });
+  } else if (kind === "blog") {
     const posts = list("posts").map((r) => ({
       title: String(get(r, "title") ?? "Untitled"),
       href: "#",
@@ -518,4 +539,81 @@ export function renderVideoPreview(preview: DashboardPreview): string {
     .join("")}</div>
 <div class="note" style="margin-top:12px">A storyboard, not rendered video: each card is the prompt veo_video_generation sends for one clip. Generating video is billed per second, so check the prompts here first (or run once with dry_run: true).</div>`;
   return mediaPage(String(d.title ?? "Storyboard"), "Storyboard preview: your pipeline generates the real clips", accent, body);
+}
+
+// ---------------------------------------------------------------------------------------------- dashboard sample data
+
+/** Small seeded RNG so a preview looks the same on every render. */
+function rng(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2})?)?/;
+
+/**
+ * The page config (defaults filled in, as the component's model_dump does) and {columns, types, rows} for a dashboard
+ * preview. Rows: document.rows as given, or generated from document.sample {column: [values] | {min, max}} (first values
+ * more common), with the time column spread over the last 30 days.
+ */
+export function dashboardPreviewData(dash: Row, doc: Row, defaults: DashboardAssets["defaults"], now = new Date()) {
+  const tiles = (Array.isArray(dash.tiles) ? (dash.tiles as Row[]) : []).map((t) => ({ ...(defaults.tile ?? {}), ...t }));
+  const filters = (Array.isArray(dash.filters) ? (dash.filters as unknown[]) : []).map((f) =>
+    typeof f === "string" ? { ...(defaults.filter ?? {}), column: f } : { ...(defaults.filter ?? {}), ...(f as Row) },
+  );
+  const cfg: Row = { ...(defaults.config ?? {}), ...dash, tiles, filters };
+  delete cfg.max_rows;
+  delete cfg.live; // the preview embeds sample rows instead of calling a function
+  const timeCol = typeof dash.time_column === "string" ? dash.time_column : undefined;
+  let rows: Row[] = Array.isArray(doc.rows) ? (doc.rows as Row[]).slice(0, 2000) : [];
+  if (!rows.length) {
+    const sample = (doc.sample && typeof doc.sample === "object" ? doc.sample : {}) as Record<string, unknown>;
+    const r = rng(7);
+    const n = Math.min(Math.max(Number(doc.sample_rows) || 400, 20), 2000);
+    const end = now.getTime();
+    for (let i = 0; i < n; i++) {
+      const row: Row = {};
+      if (timeCol) row[timeCol] = new Date(end - Math.floor(r() * 30 * 86400e3)).toISOString().replace(/\.\d+Z$/, "Z");
+      for (const [col, spec] of Object.entries(sample)) {
+        if (col === timeCol) continue;
+        if (Array.isArray(spec) && spec.length) {
+          const w = spec.map((_, k) => 1 / (k + 1)); // first values more common
+          let x = r() * w.reduce((a, b) => a + b, 0), k = 0;
+          while ((x -= w[k]) > 0 && k < spec.length - 1) k++;
+          row[col] = spec[k];
+        } else if (spec && typeof spec === "object") {
+          const { min = 0, max = 100 } = spec as { min?: number; max?: number };
+          const v = min + (max - min) * r() * r(); // skewed toward the low end, like durations and amounts
+          row[col] = Math.abs(max - min) >= 20 ? Math.round(v) : Math.round(v * 100) / 100;
+        }
+      }
+      rows.push(row);
+    }
+    if (timeCol) rows.sort((a, b) => String(b[timeCol]).localeCompare(String(a[timeCol])));
+  }
+  const columns = [...new Set(rows.flatMap((row) => Object.keys(row)))];
+  const types: Record<string, string> = {};
+  for (const c of columns) {
+    const vals = rows.map((row) => row[c]).filter((v) => v !== null && v !== undefined && v !== "");
+    types[c] = c === timeCol || (vals.length && vals.every((v) => typeof v === "string" && ISO_TIME.test(v)))
+      ? "time"
+      : vals.length && vals.every((v) => typeof v === "number")
+        ? "number"
+        : "text";
+  }
+  const data = {
+    columns,
+    types,
+    rows: rows.map((row) => columns.map((c) => {
+      const v = row[c];
+      if (v === undefined || v === null) return null;
+      return types[c] === "text" ? String(v) : v;
+    })),
+  };
+  return { cfg, data };
 }
