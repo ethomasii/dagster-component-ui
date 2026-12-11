@@ -34,7 +34,7 @@
  *   ANTHROPIC_API_KEY   — required, server-side only
  *   DCC_AGENT_MODEL     — optional override; default claude-sonnet-5-5
  */
-import { checkAnswer } from "./_answerCheck";
+import { checkAnswer } from "./_answerCheck.js";
 import Anthropic from "@anthropic-ai/sdk";
 
 // ── Manifest + docs cache ─────────────────────────────────────────────
