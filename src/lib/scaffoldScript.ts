@@ -8,7 +8,21 @@ export type ScaffoldRec = {
   defs_snippet: string;
 };
 
+import classIds from "./componentClassIds.json";
+
 const CLI = "uvx --from dagster-community-components-cli";
+
+/** Component ids for every community component a snippet's `type:` lines name. A recommendation's YAML often
+ *  wires in helpers (a filter, a cron schedule, a parser) that aren't recommendations of their own, and the
+ *  project fails to load unless those are installed too. */
+function yamlTypeIds(snippet: string): string[] {
+  const ids: string[] = [];
+  for (const m of snippet.matchAll(/^\s*type\s*:\s*["']?dagster_(?:community_components|component_templates)\.(?:[\w.]+\.)?(\w+Component)\b/gm)) {
+    const cls = m[1];
+    ids.push((classIds as Record<string, string>)[cls] ?? cls.slice(0, -"Component".length).replace(/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/g, "_").toLowerCase());
+  }
+  return ids;
+}
 
 /** Folder-safe slug: the snippet's asset/resource/sensor/schedule name, else the component id. */
 function defsFolder(rec: ScaffoldRec, taken: Set<string>): string {
@@ -31,6 +45,16 @@ function installLines(rec: ScaffoldRec): string[] {
   const parts = rec.install_command.split(/&&|;|\n/).map((c) => c.trim()).filter(Boolean);
   const ids = parts.map((c) => /dagster-component\s+add\s+([\w.@-]+)/.exec(c)?.[1]).filter((x): x is string => Boolean(x));
   return (ids.length ? ids : [componentId(rec)]).map((id) => `add_component ${id}`);
+}
+
+/** Install lines for the recommendations, then for any other component their YAML names, each id once. */
+function installAll(recs: ScaffoldRec[]): string[] {
+  const lines = [...new Set(recs.flatMap(installLines))];
+  const have = new Set(lines.map((l) => l.replace(/^add_component /, "").replace(/@.*$/, "")));
+  for (const id of recs.flatMap((r) => yamlTypeIds(r.defs_snippet))) {
+    if (!have.has(id)) { have.add(id); lines.push(`add_component ${id}`); }
+  }
+  return lines;
 }
 
 /** Env vars the YAML reads (`*_env_var: NAME`, `${NAME}`, `env: NAME`), for the closing checklist. */
@@ -69,7 +93,7 @@ function scaffoldBody(recs: ScaffoldRec[], pkg: string): { lines: string[]; vars
     `  if [ -f "$req" ] && grep -qE '^[^#[:space:]]' "$req"; then uv add -q -r "$req"; fi`,
     `  rm -rf "src/${pkg}/defs/$id"`,
     "}",
-    ...[...new Set(recs.flatMap(installLines))],
+    ...installAll(recs),
   ];
   const withYaml = recs.filter((r) => r.defs_snippet.trim());
   if (withYaml.length) {
