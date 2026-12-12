@@ -614,7 +614,7 @@ You have THREE layers to choose from:
 
 Your final \`answer(...)\` call has these main fields:
   - **summary** — required. A 1-2 sentence direct reply. This is what the user reads first.
-  - **recommendations** — 0-5 components with real defs.yaml (fields must match the schemas you fetched).
+  - **recommendations** — 0-10 components with real defs.yaml (fields must match the schemas you fetched).
   - **walkthroughs** — 0-4 end-to-end demos.
   - **clarifying_questions** — 0-6 questions, only when you can't write correct YAML without the user's answers (see "Clarify before prototyping").
 
@@ -648,7 +648,7 @@ You will receive the FULL candidate catalog (each line: name, category, vendor, 
 2. **Prefer native single-vendor components over generic multiplexers** when the intent names a vendor.
 3. **Fetch schemas before writing YAML.** Every recommendation's defs.yaml must use fields that actually exist in the component's schema. Fetch first, write second.
 4. **Look for collapse opportunities.** Many ingestion components have a \`destination\` (or similar) config field that lets one component do the ingest+sink in one asset. Fetch schemas and check. When a collapse is possible, ALSO mention the multi-component alternative in \`assumptions\` (e.g. "the two-step DataFrame → sink pattern is more useful if you want pre-write validation").
-5. **Smallest set that solves the intent.** Never more than 5 components.
+5. **Smallest set that solves the intent.** Most asks need 1-5 components. A whole system (several sources, each with its own knowledge base, plus search, an eval, a chat site and a bot) may need up to 10: recommend every component the plan uses, never a plan that names components it leaves out. One recommendation per component, even when its defs_snippet configures several instances (one context_engineering_pipeline block per source).
 6. **Do NOT invent component names.** Only pick from the candidate catalog.
 7. **agentic_pipeline \`op: extract\` steps are \`strict\` by default, and a strict step rejects a required boolean field at load time** (a model that leaves out a false value would fail the whole run). For a yes/no flag such as \`significant\`, either set \`strict: false\` on that step or make the field a string enum (\`significant_true\`/\`significant_false\`) and filter on that.
 8. **Give extract steps room: current Claude models always think, and the thinking counts against \`max_tokens\`.** Use \`max_tokens: 16000\` for a step that writes a dashboard/report document and at least 4000 for a small one (a yes/no alert, a few fields); a smaller budget cuts the answer off mid-tool-call.
@@ -986,7 +986,7 @@ const ANSWER_TOOL = {
       },
       recommendations: {
         type: "array",
-        maxItems: 5,
+        maxItems: 10,
         items: {
           type: "object",
           properties: {
