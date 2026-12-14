@@ -70,6 +70,8 @@ export interface ManifestComponent {
   community_signals?: ManifestCommunitySignals;
   /** Freeform keyword list for search + discovery. */
   keywords?: string[];
+  /** YAML field names, merged in from the templates repo's field_index.json (search by field). */
+  fields?: string[];
   /** What this component produces (e.g. ["asset"], ["job"], ["sensor"], multi-asset shapes). */
   produces?: string[];
   /** Structured hints for AI catalog agents (output_type, requires_pip, requires_resources...). */

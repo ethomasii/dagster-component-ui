@@ -62,6 +62,19 @@ export async function loadManifest(): Promise<Manifest> {
   );
 }
 
+const FIELD_INDEX_REMOTE =
+  "https://raw.githubusercontent.com/eric-thomas-dagster/dagster-component-templates/main/field_index.json";
+
+/** {component id: field names} from the templates repo, for searching by field. Optional: null when it can't load. */
+export async function loadFieldIndex(): Promise<Record<string, string[]> | null> {
+  try {
+    const idx = await fetchJsonWithFallback<{ components?: Record<string, string[]> }>([FIELD_INDEX_REMOTE], "field index");
+    return idx.components ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function loadSchemaSpec(): Promise<SchemaSpec> {
   return fetchJsonWithFallback<SchemaSpec>(
     [SCHEMA_SPEC_REMOTE, SCHEMA_SPEC_FALLBACK],
