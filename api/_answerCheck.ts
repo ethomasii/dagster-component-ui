@@ -6,7 +6,7 @@
  *
  * Pure apart from `loadSchema`; a file starting with "_" in api/ is not deployed as a route.
  */
-import { parseAllDocuments } from "yaml";
+import { isMap, isPair, isScalar, parseAllDocuments, visit } from "yaml";
 
 export type CheckedRec = { component_name: string; defs_snippet?: string | null };
 export type CheckedAnswer = {
@@ -58,6 +58,21 @@ export async function checkAnswer(
         problems.push(`${name}: defs_snippet is not valid YAML (${d.errors[0].message.split("\n")[0]}). ` +
           "Quote any value that contains ': ' or starts with a special character.");
         continue;
+      }
+      // A flow mapping ({name: x, label: a, b}) splits an unquoted value at its commas: the yaml package reads the
+      // pieces as extra keys with no value, while Dagster's PyYAML loader rejects or misreads them. Flag those keys.
+      const split: string[] = [];
+      visit(d, {
+        Map(_, map) {
+          if (!isMap(map) || !map.flow) return;
+          for (const it of map.items) {
+            if (isPair(it) && (it.value === null || it.value === undefined) && isScalar(it.key)) split.push(String(it.key.value));
+          }
+        },
+      });
+      if (split.length) {
+        problems.push(`${name}: a value inside { } has an unquoted comma, so it was split into stray keys (${split.slice(0, 3).map((k) => JSON.stringify(k)).join(", ")}). ` +
+          "Quote any value inside { } that contains a comma, a colon, a ? or a #, e.g. label: 'Project (zip, up to 4 MB)'.");
       }
       const js = d.toJS();
       if (js && typeof js === "object") parsed.push(js as Record<string, unknown>);
