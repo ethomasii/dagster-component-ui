@@ -221,6 +221,13 @@ type Playbook = {
 
 const PLAYBOOKS: Playbook[] = [
   {
+    name: "skill-tool-page",
+    match: /tool page|self[- ]?serve|\bupload\b.{0,60}\b(get|download|back|result|convert)|\b(run|use)s? (a|an|our|the|my|any) (agent )?skills?\b|skills?.{0,30}\b(site|page|web ?form|portal)\b|\b(site|page|portal|web ?form)\b.{0,60}\b(upload|convert|migrat)/i,
+    hint:
+      "This is a TOOL PAGE ask: people hand over a file, a URL or credentials on a web page and get a result back, with the work running in Dagster. Shape: one skill_run asset per job -> static_site with site_type: tool (the form, progress and download) -> static_site_publish target: vercel. No schedule. skill_run: skill_repo (owner/name) + skill_path; pick mode: script when the skill ships a script or the job is a CLI (commands are argv lists with {python} {repo} {skill} {input} {work} placeholders, packages installed per run); agent when there is no script or the skill expects an agent (Claude follows SKILL.md with a shell and file editor, no commands; agent_api_key_env_var: ANTHROPIC_API_KEY); script_then_agent when a script does the bulk and Claude should finish what it flagged (stubs, failures). agent_toggle_field: use_claude plus a checkbox field named use_claude on the page makes Claude a per-request choice; agent_extra_skills for companion skills the skill names (e.g. skills/dagster-expert); agent_token_budget / agent_max_turns cap cost per request. static_site tool block: graphql_url https://{org}.dagster.cloud/{deployment}/graphql, location_name, asset_key, fields [{name, label, type: file|url|text|select|secret|checkbox, required, options, show_when, group}], route_field + asset_routes when a select picks one of several skill_run assets, daily_runs_per_person / daily_runs_total, and a privacy_note (say the upload goes to Anthropic when Claude is on). static_site_publish: vercel_signin {allowed_email_domains} (or vercel_protection), vercel_env copying DAGSTER_API_TOKEN, BLOB_READ_WRITE_TOKEN (a PRIVATE Vercel Blob store), SKILL_RUN_SECRET_KEY (same value in the code location) and DATABASE_URL (daily limits). A self-serve MIGRATION site (people upload Airflow/ADF/StreamSets/SnapLogic/RunMyJobs pipelines) is exactly this shape with the migrating-* skills: commands run tools/migrate_service/runner.py prepare --tool <tool> then check, with mode script_then_agent to let Claude finish stubbed pipelines. Fetch skill_run's and static_site's schema before writing YAML.",
+    boost_components: ["Skill Run", "Static Site", "Static Site Publish"],
+  },
+  {
     name: "migrating-airflow-to-dagster",
     match: /\bairflow\b|\bmwaa\b|cloud composer|astronomer|\bdags?\b.{0,20}(migrat|port|convert|move)|(migrat|port|convert|move).{0,20}\bdags?\b/i,
     hint:
@@ -601,6 +608,7 @@ You have THREE layers to choose from:
    - Azure Data Factory / Synapse pipelines / Fabric Data Factory → \`migrating-adf-to-dagster\` — https://github.com/eric-thomas-dagster/dagster-community-components-cli/blob/main/skills/migrating-adf-to-dagster/SKILL.md
    - Redwood RunMyJobs / SAP CPS → \`migrating-runmyjobs-to-dagster\` — https://github.com/eric-thomas-dagster/dagster-community-components-cli/blob/main/skills/migrating-runmyjobs-to-dagster/SKILL.md
    - StreamSets Data Collector / Transformer / Control Hub → \`migrating-streamsets-to-dagster\` — https://github.com/eric-thomas-dagster/dagster-community-components-cli/blob/main/skills/migrating-streamsets-to-dagster/SKILL.md
+   **Exception: a migration SITE.** When the user wants a page or service where OTHER people upload their pipelines and get a Dagster project back ("build a migrate-to-Dagster site"), that is a tool page, not a migration project: skill_run (one asset per migrating-* skill, mode script_then_agent so Claude finishes what the converter stubs) -> static_site site_type: tool -> static_site_publish to Vercel. Still name the skill it runs.
    You may still mention specific DCC components relevant to the migration (e.g. a bridge/orchestrator component for a phased cutover) in \`recommendations\`, but the skill citation belongs in \`summary\` and is the primary answer, not optional color — a bare component list with no skill mention is an incomplete answer to a migration ask.
 
 **Recommendation policy (layers 1 and 2 — not migration asks, which are answered per #3 above):**
@@ -780,6 +788,12 @@ For anything deployed to Dagster+ (Serverless especially, where every run starts
 Setup the user must get right (blocking questions when missing):
 - **Which channel.** If the user didn't give one, ask. \`slack_agent_request_sensor\` needs the channel ID (e.g. C0123ABCDEF), not "#name": say in \`why\` that it's at the bottom of the channel's details (click the channel name). Several channels: \`slack_channel_ids\`. Teams: ask for the team ID and channel ID (\`teams_team_id\`, \`teams_channel_id\` like 19:xxx@thread.tacv2; Teams -> channel -> ... -> Get link to channel).
 - **The Slack app.** Always put \`{service: "Slack app", env_var: "SLACK_BOT_TOKEN"}\` in \`accounts_needed\` (Teams: \`{service: "Microsoft Teams (Entra app registration)", env_var: "TEAMS_CLIENT_ID"}\`), also while asking questions: the widget shows the exact setup steps under it (scopes, install, invite the bot). Don't repeat those steps in the summary. Add one assumption: the bot polls the channel, so no Events API, public URL or Socket Mode is needed, and it answers only in channels it has been invited to.
+
+### Tool pages: upload something, get a result from a Dagster run (skill_run + static_site site_type: tool)
+
+When people should hand over a file, a URL or credentials and get something back (convert a file, profile a CSV, translate a video, migrate pipelines), build a tool page: \`skill_run\` (one asset per job) -> \`static_site\` with \`site_type: tool\` -> \`static_site_publish\` \`target: vercel\`.
+- skill_run runs ANY Agent Skill (a folder with SKILL.md, fetched from GitHub at its latest commit) or any CLI, in a fresh uv virtualenv per run. \`mode: script\` runs \`commands\` (no model); \`mode: agent\` has Claude follow SKILL.md itself with a shell and file editor (works for skills with no script; \`agent_api_key_env_var\`, the key stays out of the shell); \`mode: script_then_agent\` runs the commands, then Claude finishes what they flagged. \`agent_toggle_field\` + a checkbox field of that name on the page makes Claude a per-request choice. Cap cost with \`agent_token_budget\` / \`agent_max_turns\`.
+- The page: \`tool: {graphql_url, location_name, asset_key, fields, route_field, asset_routes, daily_runs_per_person, daily_runs_total}\`. Results go to a private Vercel Blob store; secret fields are encrypted with \`SKILL_RUN_SECRET_KEY\` (set in both the code location and \`vercel_env\`). Sign people in with \`vercel_signin\`. Read both components' schemas before writing the YAML; no \`preview\` for tool pages.
 
 ### Websites that aren't dashboards (static_site)
 
