@@ -8,9 +8,18 @@ import {
   type ReactNode,
 } from "react";
 import { SearchPalette } from "../components/SearchPalette";
-import { loadManifest } from "../data/loadManifest";
+import { loadManifest, loadFieldIndex } from "../data/loadManifest";
 import type { ManifestComponent } from "../types";
 import { OPEN_SEARCH_PALETTE_EVENT } from "../lib/openSearchPalette";
+import { componentId } from "../lib/componentId";
+
+/** Attach each component's YAML field names from field_index.json (loaded after the manifest), so search finds fields. */
+function addFields(setComponents: (f: (cs: ManifestComponent[]) => ManifestComponent[]) => void): void {
+  loadFieldIndex().then((idx) => {
+    if (!idx) return;
+    setComponents((cs) => cs.map((c) => (idx[componentId(c)] ? { ...c, fields: idx[componentId(c)] } : c)));
+  });
+}
 
 type CatalogValue = {
   components: ManifestComponent[];
@@ -43,6 +52,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
       setLoadError(null);
       const m = await loadManifest();
       setComponents(m.components);
+      addFields(setComponents);
       setCatalogTotal(typeof m.total === "number" ? m.total : m.components.length);
       setManifestMeta({ last_updated: m.last_updated, repo: m.repository });
       setManifestFetchedAt(new Date().toISOString());
@@ -58,6 +68,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
         const m = await loadManifest();
         if (cancelled) return;
         setComponents(m.components);
+        addFields(setComponents);
         // Always compute from the array — never trust the manifest's stored `total`
         // field. It's prone to staleness (was 927 while the array had 955) and any
         // downstream counter that reads components.length would then disagree with

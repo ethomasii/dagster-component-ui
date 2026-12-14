@@ -4,7 +4,7 @@ import { BookOpen, Building2, Search } from "lucide-react";
 import { componentDisplayName } from "../lib/componentDisplay";
 import type { ManifestComponent } from "../types";
 import { componentId } from "../lib/componentId";
-import { matchesQuery, sortByRelevance } from "../lib/search";
+import { matchedField, matchesQuery, sortByRelevance } from "../lib/search";
 import { categoryLabel } from "../lib/format";
 import { ComponentIcon } from "./ComponentIcon";
 import { fetchExamplesIndexReadmeCached } from "../lib/loadCommunityExamples";
@@ -476,6 +476,14 @@ export function SearchPalette({
                           {" · "}
                           <span style={{ color: "var(--text-dim)" }}>Template</span>
                         </span>
+                        {(() => {
+                          const f = matchedField(c, q);
+                          return f ? (
+                            <span style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                              Field: <span className="mono">{f}</span>
+                            </span>
+                          ) : null;
+                        })()}
                       </span>
                     </button>
                   </li>
