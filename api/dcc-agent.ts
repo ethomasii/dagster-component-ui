@@ -1290,6 +1290,7 @@ export default async function handler(req: any, res: any) {
     ].join("\n");
 
     let messages: Anthropic.MessageParam[];
+    const preloadedSchemas: string[] = [];
 
     if (priorConversation) {
       // Continuing a conversation — the client replayed the full prior
@@ -1299,7 +1300,27 @@ export default async function handler(req: any, res: any) {
       // re-fetch the catalog/walkthroughs/skill content, which is already
       // baked into the replayed history.
       emit("progress", { message: "Continuing the conversation…" });
-      messages = [...priorConversation, { role: "user", content: followUpBlock }];
+      // The previous turn named its components ("Recommended: A, B, C."), usually while asking questions
+      // and often without fetching their schemas. Load those schemas now, in parallel, and hand them over
+      // with the follow-up, so the answer turn doesn't spend model round trips (each with its own
+      // thinking) fetching them one turn at a time.
+      const already = priorFetchKeys(priorConversation);
+      const lastAssistant = [...priorConversation].reverse().find((m) => m.role === "assistant");
+      const planned = (/Recommended: ([^\n]*?)\.(?:\s|$)/.exec(messageText(lastAssistant))?.[1] ?? "")
+        .split(", ")
+        .map((n) => n.trim())
+        .filter((n) => componentsByName.has(n) && !already.has(`${FETCH_SCHEMA_TOOL.name}:${n}`));
+      const preloaded = await Promise.all(
+        [...new Set(planned)].map(async (n) => ({ n, schema: await loadComponentSchema(componentsByName.get(n)!).catch(() => null) })),
+      );
+      const loaded = preloaded.filter((x) => x.schema);
+      for (const x of loaded) preloadedSchemas.push(x.n);
+      if (loaded.length) emit("progress", { message: `Loaded ${loaded.length} schemas for the planned components` });
+      const schemaBlock = loaded.length
+        ? "\n\nSchemas for the components you planned, fetched for you (current; don't fetch these again):\n" +
+          loaded.map((x) => `### ${x.n}\n${JSON.stringify(x.schema)}`).join("\n")
+        : "";
+      messages = [...priorConversation, { role: "user", content: followUpBlock + schemaBlock }];
     } else {
       // Fixed, intent-INDEPENDENT order (manifest order, every component) —
       // not scoreCatalog's intent-sorted ranking. The whole point of the
@@ -1372,6 +1393,7 @@ export default async function handler(req: any, res: any) {
     // now, agent may do several fetches + a search + an answer.
     const MAX_ITERATIONS = 12;
     const fetchedKeys = priorFetchKeys(priorConversation);
+    for (const n of preloadedSchemas) fetchedKeys.add(`${FETCH_SCHEMA_TOOL.name}:${n}`);
     let fetchesReused = 0;
     let inputTokens = 0;
     let outputTokens = 0;
