@@ -87,6 +87,8 @@ type AgentResponse = {
     playbooks_matched?: string[];
     fetches_reused?: number;
     schemas_fetched?: number;
+    claude_calls?: number;
+    elapsed_ms?: number;
     readmes_fetched?: number;
     walkthroughs_fetched?: number;
     readme_searches?: number;
@@ -1049,7 +1051,10 @@ function AnswerBlock({
 
       {answer.meta && (
         <p style={{ fontSize: 10, color: "var(--text-dim, var(--text-muted))", margin: 0 }}>
-          {answer.meta.model} · in {answer.meta.input_tokens} tok · out{" "}
+          {answer.meta.model}
+          {(answer.meta.elapsed_ms ?? 0) > 0 &&
+            ` · ${Math.round((answer.meta.elapsed_ms ?? 0) / 1000)}s, ${answer.meta.claude_calls} model call${answer.meta.claude_calls === 1 ? "" : "s"}`}
+          {" "}· in {answer.meta.input_tokens} tok · out{" "}
           {answer.meta.output_tokens} tok
           {(answer.meta.cache_read_tokens ?? 0) > 0 &&
             ` · ${answer.meta.cache_read_tokens} cached`}
