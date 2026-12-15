@@ -311,6 +311,16 @@ export function DccAgentChatPanel({ chat }: { chat: DccAgentChat }) {
     bodyRef.current?.scrollTo({ top: bodyRef.current.scrollHeight, behavior: "smooth" });
   }, [chat.thread.length, chat.loading]);
 
+  // Follow streamed recommendations as they arrive, unless the user scrolled up to read something.
+  const lastSeenHeight = useRef(0);
+  useEffect(() => {
+    const el = bodyRef.current;
+    if (!el || !chat.partial) return;
+    const wasAtBottom = el.scrollTop + el.clientHeight >= lastSeenHeight.current - 80;
+    if (wasAtBottom) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    lastSeenHeight.current = el.scrollHeight;
+  }, [chat.partial?.recommendations.length, chat.partial?.summary]);
+
   return (
     <>
       {/* Body */}
