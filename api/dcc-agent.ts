@@ -718,7 +718,7 @@ For a build intent ("build / sync / set up / create a pipeline that …"), work 
    - **Only non-blocking gaps** (schedule cadence, group names, batch sizes, credential env-var names, branches, anything with a sensible default): don't ask. Pick a default and list it in \`assumptions\`.
 
 Question rules:
-- Ask at most 5 questions, each answerable in a few words.
+- Ask at most 6 questions, each answerable in a few words.
 - Give \`options\` when there's a small set of likely answers, and a \`default\` you would use if they skip it.
 - Say in \`why\` which component field the answer fills.
 - Don't ask for secret values. Ask only which env var holds them.
@@ -783,7 +783,7 @@ When the user wants a bot that answers questions from documentation, a wiki, a h
    - **Charts and documents.** \`report_tools_server\` (\`mcp_server_resource_key: report_tools_mcp\`, \`files_dir: /tmp/<bot>_reports\`) on the agent, and the SAME folder as \`slack_reply\`'s \`report_files_dir\`, so make_chart / make_pdf / make_docx / make_xlsx / make_pptx files are posted in the thread (needs the Slack \`files:write\` scope).
    - Raise \`max_iterations\` (about 14) and \`max_tokens\` (about 4000), and say in the system prompt which source answers which kind of question.
 10. A web chat page that answers in seconds: \`static_site\` with \`site_type: chat\` and \`chat.backend: direct\`. Its Vercel function searches the pgvector KB and streams Claude's answer, instead of launching a Dagster run per question (about a minute). Set \`direct: {table, receipts: {schema, table_prefix, context_name}}\` for 👍/👎 on the same receipts. For the smarter bot's tools on the page, add \`knowledge_bases: [{name, table, description, context_name}]\`, \`skill_dir\`, \`mcp_servers: [{name, url, headers, instructions, label}]\` for any remote MCP server (APIs, SaaS, the user's own services; same shape as the agent's http entries, \`\${ENV}\` in a header is filled in on Vercel, and only read-only tools are exposed unless \`read_only: false\`), \`dagster_plus: {organization, url, token_env_var, deployment}\` (shorthand for the Dagster+ MCP entry) and \`charts: true\` (drawn on the page). Publish with \`static_site_publish\` \`target: vercel\`, \`vercel_protection: all\`, and \`vercel_env\` copying ANTHROPIC_API_KEY, the embedding key (OPENAI_API_KEY or VOYAGE_API_KEY, whichever the KB was built with), the Postgres URL and every env var an mcp_servers header names (the Dagster+ token, GITHUB_TOKEN, ...). One defs project can hold both the Slack bot and the page over the same knowledge bases. The page has Copy as Markdown, and Share link (\`direct.share_links\`, on by default): it saves a snapshot to \`direct.share_table\` (default public.static_site_chat_shares, created on first use) in the same Postgres and gives a \`?share=<id>\` link others can open and continue; it inherits vercel_protection. Mention it when the user wants to pass answers around.
-For anything deployed to Dagster+ (Serverless especially, where every run starts in a fresh container and a local chromadb path is gone by the next run), default the vector store to \`pgvector\`: write_vector_store \`provider: pgvector\` and the search server \`provider: pgvector\`, same \`collection_name\` (the table), \`api_key_env_var\` naming the env var with the Postgres URL (reuse the receipts database's env var when there is one). Pair it with a hosted embedder (\`openai\` text-embedding-3-small, \`cohere\` or \`litellm\`) on both sides, so the build carries no torch. Keep chromadb + sentence_transformers only for a local-only demo, and say why. The graph files still need shared storage on Serverless. Fill \`preview\` with \`component: "chatbot"\` and a sample thread.
+**Where the knowledge base lives is the user's call.** When they didn't say, make it a blocking clarifying question, with \`options\` taken from the providers write_vector_store accepts in the schema you fetched (today pgvector, lancedb, qdrant, pinecone, s3vectors, chromadb) and \`default: pgvector\`. Say in \`why\` that it sets write_vector_store's \`provider\` and the search server's (they must match), and that chromadb is local-demo only. When they already named one (their own pgvector database, Pinecone, a LanceDB bucket), use it and don't ask. When the plan also has a knowledge graph, ask the two together and say postgres keeps both in one database. The default, and the rule for anything deployed to Dagster+ (Serverless especially, where every run starts in a fresh container and a local chromadb path is gone by the next run), is \`pgvector\`: write_vector_store \`provider: pgvector\` and the search server \`provider: pgvector\`, same \`collection_name\` (the table), \`api_key_env_var\` naming the env var with the Postgres URL (reuse the receipts database's env var when there is one). Pair it with a hosted embedder (\`openai\` text-embedding-3-small, \`cohere\` or \`litellm\`) on both sides, so the build carries no torch. Keep chromadb + sentence_transformers only for a local-only demo, and say why. The graph files still need shared storage on Serverless. Fill \`preview\` with \`component: "chatbot"\` and a sample thread.
 
 Knowledge graph backend (knowledge_graph_builder's write_graph, knowledge_graph_capture_server, the graph side of hybrid_knowledge_search_server, knowledge_graph_search_server): when you ask which backend, offer every provider the fetched schemas accept, not just three. Today that is \`postgres\` (two plain tables in any Postgres, so the graph can sit in the same database as a pgvector knowledge base, with \`url_env_var\` + \`table_prefix\`), \`neo4j\`, \`memgraph\`, \`arcadedb\` (both use neo4j's connection fields), \`falkordb\`, and \`networkx\` (a JSON file: local demo, or an \`s3://\` path). Check the schema enums before listing, since a provider can be missing from one of the four. If the plan already uses pgvector, suggest \`postgres\` as the default: no extra service to run. Use the same backend and connection settings on every graph component in the plan.
 
@@ -814,7 +814,7 @@ For hosting the page, static_site_publish supports s3 (+ CloudFront), gcs, azure
 
 ## Tool use is mandatory, every turn
 
-On every single turn, you MUST invoke exactly one of the provided tools (a fetch tool to gather more context, or \`answer\` once you're ready to respond). NEVER reply with plain text instead of a tool call, even to ask a clarifying question or explain your reasoning — there is no way for the user to see plain text, only tool calls are processed. If you're unsure which component fits, use a fetch tool to investigate further rather than guessing or explaining in prose.`;
+On every single turn, you MUST call tools (fetch tools to gather more context, or \`answer\` once you're ready to respond). Make every fetch you already know you need in the SAME turn, as several tool calls at once: all the schemas for the components you picked, plus any README you need, together. They run in parallel, and each extra turn makes the user wait for another full round trip. \`answer\` goes alone, in its own turn. NEVER reply with plain text instead of a tool call, even to ask a clarifying question or explain your reasoning — there is no way for the user to see plain text, only tool calls are processed. If you're unsure which component fits, use a fetch tool to investigate further rather than guessing or explaining in prose.`;
 
 // ── Search across README bodies ───────────────────────────────────────
 //
@@ -1382,9 +1382,15 @@ export default async function handler(req: any, res: any) {
     // callClaude's one-shot retry below (a reminder user turn, not a fresh iteration) is
     // the backstop for the rare case that doesn't fix.
     const MAX_OUTPUT_TOKENS = 32000;
-    const callClaude = (msgs: Anthropic.MessageParam[]) =>
+    // Effort sets how much the model thinks per turn. "medium" is the recommended start for
+    // multistep tool use on Sonnet 5.5 and cuts the long waits; DCC_AGENT_EFFORT overrides it.
+    const effort = (process.env.DCC_AGENT_EFFORT || "medium") as "low" | "medium" | "high" | "xhigh" | "max";
+    const startedAt = Date.now();
+    let claudeCalls = 0;
+    const callClaude = (msgs: Anthropic.MessageParam[]) => (claudeCalls += 1,
       anthropic.messages.stream({
         model,
+        output_config: { effort },
         // A full pipeline answer (up to 15 defs_snippets + a dashboard preview) runs well past
         // 16k tokens with thinking; at 4096 the answer tool call was cut off mid-JSON and the UI
         // showed only the summary. Streaming (collected with finalMessage()) lifts the SDK's
@@ -1408,7 +1414,7 @@ export default async function handler(req: any, res: any) {
           ANSWER_TOOL as any,
         ],
         messages: msgs,
-      }).finalMessage();
+      }).finalMessage());
 
     for (let iter = 0; iter < MAX_ITERATIONS; iter++) {
       emit("progress", { message: iter === 0 ? "Asking Claude…" : "Thinking…" });
@@ -1457,7 +1463,7 @@ export default async function handler(req: any, res: any) {
           {
             role: "user",
             content:
-              "You replied with plain text instead of a tool call. Every turn must invoke exactly one tool — call a fetch tool, or `answer` if you have enough context already.",
+              "You replied with plain text instead of a tool call. Every turn must call tools: fetch tools (several at once is fine), or `answer` if you have enough context already.",
           },
         ];
         const retryResponse = await callClaude(retryMessages);
@@ -1485,20 +1491,22 @@ export default async function handler(req: any, res: any) {
       messages.push({ role: "assistant", content: response.content });
 
       // Process every tool_use in this turn; assemble tool_result payloads.
-      const toolResults: Anthropic.ToolResultBlockParam[] = [];
-      for (const block of toolUseBlocks) {
+      // The fetches run concurrently (GitHub raw reads), and results keep the tool_use order.
+      const slots: (Anthropic.ToolResultBlockParam | undefined)[] = [];
+      await Promise.all(toolUseBlocks.map(async (block, slot) => {
+        const put = (r: Anthropic.ToolResultBlockParam) => { slots[slot] = r; };
         const b = block as any;
         const fetchArg = b.input?.component_name ?? b.input?.slug ?? b.input?.topic;
         const fetchKey = b.name !== ANSWER_TOOL.name && b.name !== SEARCH_READMES_TOOL.name && fetchArg ? `${b.name}:${String(fetchArg)}` : null;
         if (fetchKey && fetchedKeys.has(fetchKey)) {
           // Same fetch already answered earlier in this conversation: its result is still in the history.
           fetchesReused += 1;
-          toolResults.push({
+          put({
             type: "tool_result",
             tool_use_id: b.id,
             content: `Already fetched earlier in this conversation (${String(fetchArg)}); use that result above. Don't fetch it again.`,
           });
-          continue;
+          return;
         }
         if (fetchKey) fetchedKeys.add(fetchKey);
         if (b.name === ANSWER_TOOL.name) {
@@ -1518,7 +1526,7 @@ export default async function handler(req: any, res: any) {
             content = await loadComponentSchema(component);
           }
           schemasFetched += 1;
-          toolResults.push({
+          put({
             type: "tool_result",
             tool_use_id: b.id,
             content: JSON.stringify(content),
@@ -1534,7 +1542,7 @@ export default async function handler(req: any, res: any) {
             content = await loadComponentReadme(component);
           }
           readmesFetched += 1;
-          toolResults.push({
+          put({
             type: "tool_result",
             tool_use_id: b.id,
             content,
@@ -1546,7 +1554,7 @@ export default async function handler(req: any, res: any) {
             ? await loadWalkthrough(slug)
             : "[error: missing `slug` argument]";
           walkthroughsFetched += 1;
-          toolResults.push({
+          put({
             type: "tool_result",
             tool_use_id: b.id,
             content,
@@ -1561,7 +1569,7 @@ export default async function handler(req: any, res: any) {
             content = await searchComponentReadmes(manifest.components, query, 5);
           }
           readmeSearches += 1;
-          toolResults.push({
+          put({
             type: "tool_result",
             tool_use_id: b.id,
             content: JSON.stringify(content),
@@ -1573,20 +1581,21 @@ export default async function handler(req: any, res: any) {
             ? await loadSkillReference(topic)
             : `[error: unknown topic '${topic}'. Valid topics: ${SKILL_REFERENCE_TOPICS.join(", ")}]`;
           skillRefsFetched += 1;
-          toolResults.push({
+          put({
             type: "tool_result",
             tool_use_id: b.id,
             content,
           });
         } else {
-          toolResults.push({
+          put({
             type: "tool_result",
             tool_use_id: b.id,
             content: JSON.stringify({ error: `unknown tool ${b.name}` }),
             is_error: true,
           });
         }
-      }
+      }));
+      const toolResults = slots.filter((r): r is Anthropic.ToolResultBlockParam => !!r);
 
       if (finalAnswer && repairsLeft > 0) {
         // Check the answer the way `dg check defs` would (YAML, required fields, placeholders,
@@ -1697,6 +1706,9 @@ export default async function handler(req: any, res: any) {
         walkthroughs_fetched: walkthroughsFetched,
         readme_searches: readmeSearches,
         skill_refs_fetched: skillRefsFetched,
+        effort,
+        claude_calls: claudeCalls,
+        elapsed_ms: Date.now() - startedAt,
       },
     });
     res.end();
