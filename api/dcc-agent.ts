@@ -626,6 +626,13 @@ Your final \`answer(...)\` call has these main fields:
   - **walkthroughs** — 0-4 end-to-end demos.
   - **clarifying_questions** — 0-6 questions, only when you can't write correct YAML without the user's answers (see "Clarify before prototyping").
 
+**Keep the answer lean.** Every token you write is time the user waits (a 15-component answer runs about 3 minutes). So:
+  - defs_snippet: required fields, fields the user's answers fill, and fields whose value differs from the schema default. Leave out a field set to its default unless the user would need to see it to change it (\`default_status: RUNNING\` on a sensor counts).
+  - why: one sentence, at most about 25 words.
+  - An agent's system_prompt: the rules and which tool answers what, in at most about 8 lines. No restating of the tool list the mcp_servers already give it.
+  - assumptions: at most 6 bullets, one or two sentences each. Placeholders the user must replace go in one bullet.
+  - summary: 2-3 sentences.
+
 **How to pick between recommendations vs walkthroughs:**
   - "How do I …?" / "Sync X to Y" / "Build a pipeline that …"  →  recommendations are primary; walkthroughs optional if there's a directly relevant demo.
   - "Do you have an example of …?" / "Show me a demo of …" / "Is there a walkthrough for …"  →  **walkthroughs are primary; recommendations are OPTIONAL** and only useful if the demo uses specific components worth pointing at.
@@ -995,6 +1002,9 @@ type ToolInput = {
 
 const ANSWER_TOOL = {
   name: "answer",
+  // Stream the input as it's written (not buffered until the call ends), so the widget can show each
+  // recommendation as soon as it's complete. The final input is still checked (stop_reason, checkAnswer).
+  eager_input_streaming: true,
   description:
     "Return the ranked recommendations for the user's intent. Only call once you have fetched enough context (schemas, READMEs, walkthroughs) to write real defs.yaml snippets or cite real walkthroughs.",
   input_schema: {
@@ -1012,7 +1022,7 @@ const ANSWER_TOOL = {
           type: "object",
           properties: {
             component_name: { type: "string", description: "Exact name from the catalog." },
-            why: { type: "string", description: "One-sentence rationale for this pick." },
+            why: { type: "string", description: "One-sentence rationale for this pick, at most about 25 words." },
             category: { type: "string" },
             install_command: {
               type: "string",
@@ -1022,7 +1032,7 @@ const ANSWER_TOOL = {
             defs_snippet: {
               type: "string",
               description:
-                "Pasteable defs.yaml snippet. Field names MUST match the schema you fetched. Empty string while you are asking clarifying_questions.",
+                "Pasteable defs.yaml snippet. Field names MUST match the schema you fetched. Only required fields, fields the user's answers fill, and non-default values. Empty string while you are asking clarifying_questions.",
             },
           },
           required: ["component_name", "why", "category", "install_command", "defs_snippet"],
@@ -1055,7 +1065,7 @@ const ANSWER_TOOL = {
         type: "array",
         items: { type: "string" },
         description:
-          "Assumptions the agent made (schedule, vendor, auth, sync mode, alternative shapes).",
+          "Assumptions the agent made (schedule, vendor, auth, sync mode, alternative shapes). At most 6 short bullets; placeholders to replace go in one.",
       },
       accounts_needed: {
         type: "array",
@@ -1385,14 +1395,39 @@ export default async function handler(req: any, res: any) {
     // callClaude's one-shot retry below (a reminder user turn, not a fresh iteration) is
     // the backstop for the rare case that doesn't fix.
     const MAX_OUTPUT_TOKENS = 32000;
-    // Effort sets how much the model thinks per turn. "high" (Sonnet 5.5's default): at "medium" the
-    // SRE-bot answer dropped a component the user chose and kept an invented field. The speed win comes
-    // from batched, parallel fetches instead. DCC_AGENT_EFFORT overrides it.
-    const effort = (process.env.DCC_AGENT_EFFORT || "high") as "low" | "medium" | "high" | "xhigh" | "max";
+    // Effort sets how much the model thinks per turn. The final answer runs at "high": at "medium" the
+    // SRE-bot answer dropped a component the user chose and kept an invented field. A conversation's
+    // first turn usually only picks components and asks questions, so it runs at "medium" (about half
+    // the wait), unless the user said not to ask. DCC_AGENT_EFFORT overrides both.
+    type Effort = "low" | "medium" | "high" | "xhigh" | "max";
+    const skipQuestions = /\b(defaults?|don'?t ask|no questions|just (build|pick|do))\b/i.test(intent);
+    const effort = (process.env.DCC_AGENT_EFFORT || (!priorConversation && !skipQuestions ? "medium" : "high")) as Effort;
     const startedAt = Date.now();
     let claudeCalls = 0;
-    const callClaude = (msgs: Anthropic.MessageParam[]) => (claudeCalls += 1,
-      anthropic.messages.stream({
+    // Stream each recommendation to the widget as soon as it is complete (all but the one being
+    // written), instead of only after the whole answer call ends.
+    let partialRecs = -1;
+    let partialSummary = false;
+    const streamPartials = (stream: ReturnType<typeof anthropic.messages.stream>) => {
+      let toolName = "";
+      stream.on("streamEvent", (ev: any) => {
+        if (ev.type === "content_block_start") toolName = ev.content_block?.type === "tool_use" ? ev.content_block.name : "";
+      });
+      stream.on("inputJson", (_delta: string, snapshot: unknown) => {
+        if (toolName !== ANSWER_TOOL.name || !snapshot || typeof snapshot !== "object") return;
+        const snap = snapshot as { summary?: unknown; recommendations?: unknown };
+        const recs = Array.isArray(snap.recommendations) ? snap.recommendations : [];
+        const done = recs.slice(0, -1).filter((r: any) => r && typeof r.defs_snippet === "string" && r.defs_snippet.trim());
+        const summaryDone = typeof snap.summary === "string" && recs.length > 0;
+        if (done.length === partialRecs && summaryDone === partialSummary) return;
+        partialRecs = done.length;
+        partialSummary = summaryDone;
+        emit("partial", { summary: summaryDone ? snap.summary : "", recommendations: done, writing: recs.length });
+      });
+      return stream;
+    };
+    const callClaude = (msgs: Anthropic.MessageParam[]) => (claudeCalls += 1, partialRecs = -1, partialSummary = false,
+      streamPartials(anthropic.messages.stream({
         model,
         output_config: { effort },
         // A full pipeline answer (up to 15 defs_snippets + a dashboard preview) runs well past
@@ -1418,7 +1453,7 @@ export default async function handler(req: any, res: any) {
           ANSWER_TOOL as any,
         ],
         messages: msgs,
-      }).finalMessage());
+      })).finalMessage());
 
     for (let iter = 0; iter < MAX_ITERATIONS; iter++) {
       emit("progress", { message: iter === 0 ? "Asking Claude…" : "Thinking…" });
@@ -1712,6 +1747,9 @@ export default async function handler(req: any, res: any) {
         skill_refs_fetched: skillRefsFetched,
         effort,
         claude_calls: claudeCalls,
+        // Rough share of output_tokens that is the answer itself (about 3.5 characters a token);
+        // the rest is thinking and the earlier fetch turns.
+        answer_tokens_est: Math.round(JSON.stringify(finalAnswer).length / 3.5),
         elapsed_ms: Date.now() - startedAt,
       },
     });

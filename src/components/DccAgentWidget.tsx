@@ -88,6 +88,7 @@ type AgentResponse = {
     fetches_reused?: number;
     schemas_fetched?: number;
     claude_calls?: number;
+    answer_tokens_est?: number;
     elapsed_ms?: number;
     readmes_fetched?: number;
     walkthroughs_fetched?: number;
@@ -131,6 +132,9 @@ export function useDccAgentChat() {
   const [error, setError] = useState<string | null>(null);
   const [thread, setThread] = useState<ThreadItem[]>(() => loadStoredThread<ThreadItem>());
   const [progress, setProgress] = useState<string[]>([]);
+  // The answer as it's being written: the summary and each finished recommendation, shown under the
+  // spinner until the full answer arrives.
+  const [partial, setPartial] = useState<{ summary: string; recommendations: Recommendation[]; writing: number } | null>(null);
 
   useEffect(() => {
     saveStoredThread(thread);
@@ -148,6 +152,7 @@ export function useDccAgentChat() {
     setLoading(true);
     setError(null);
     setProgress([]);
+    setPartial(null);
     try {
       const r = await fetch("/api/dcc-agent", {
         method: "POST",
@@ -186,7 +191,14 @@ export function useDccAgentChat() {
           if (evt.type === "progress" && typeof evt.message === "string") {
             const msg = evt.message;
             setProgress((prev) => [...prev, msg]);
+          } else if (evt.type === "partial") {
+            setPartial({
+              summary: typeof evt.summary === "string" ? evt.summary : "",
+              recommendations: Array.isArray(evt.recommendations) ? (evt.recommendations as Recommendation[]) : [],
+              writing: typeof evt.writing === "number" ? evt.writing : 0,
+            });
           } else if (evt.type === "answer") {
+            setPartial(null);
             const ans = evt as unknown as AgentResponse;
             setThread((prev) => [...prev, { question: q, answer: ans, newSession: opts.newSession }]);
             setIntent("");
@@ -199,6 +211,7 @@ export function useDccAgentChat() {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setLoading(false);
+      setPartial(null);
     }
   }
 
@@ -241,6 +254,7 @@ export function useDccAgentChat() {
     error,
     thread,
     progress,
+    partial,
     submit,
     submitFresh,
     reset,
@@ -363,7 +377,9 @@ export function DccAgentChatPanel({ chat }: { chat: DccAgentChat }) {
             <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--text)", fontSize: 13, fontWeight: 500 }}>
               <Loader2 size={14} className="spin" aria-hidden />
               <span>
-                {chat.progress.length > 0 ? chat.progress[chat.progress.length - 1] : "Thinking"}
+                {chat.partial && chat.partial.writing > 0
+                  ? `Writing component ${Math.min(chat.partial.writing, chat.partial.recommendations.length + 1)} of ${chat.partial.writing}+`
+                  : chat.progress.length > 0 ? chat.progress[chat.progress.length - 1] : "Thinking"}
                 <span className="dcc-dots"><span>.</span><span>.</span><span>.</span></span>
               </span>
             </div>
@@ -385,6 +401,14 @@ export function DccAgentChatPanel({ chat }: { chat: DccAgentChat }) {
                   </li>
                 ))}
               </ul>
+            )}
+            {chat.partial && (chat.partial.summary || chat.partial.recommendations.length > 0) && (
+              <div className="dcc-fade-in" style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
+                {chat.partial.summary && <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>{chat.partial.summary}</p>}
+                {chat.partial.recommendations.map((r) => (
+                  <RecommendationCard key={r.component_name} rec={r} />
+                ))}
+              </div>
             )}
           </div>
         )}
@@ -1056,6 +1080,7 @@ function AnswerBlock({
             ` · ${Math.round((answer.meta.elapsed_ms ?? 0) / 1000)}s, ${answer.meta.claude_calls} model call${answer.meta.claude_calls === 1 ? "" : "s"}`}
           {" "}· in {answer.meta.input_tokens} tok · out{" "}
           {answer.meta.output_tokens} tok
+          {(answer.meta.answer_tokens_est ?? 0) > 0 && ` (≈${answer.meta.answer_tokens_est} answer)`}
           {(answer.meta.cache_read_tokens ?? 0) > 0 &&
             ` · ${answer.meta.cache_read_tokens} cached`}
           {" "}· catalog {answer.meta.manifest_total} (full)
