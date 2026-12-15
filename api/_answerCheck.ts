@@ -16,6 +16,9 @@ export type CheckedAnswer = {
 };
 type SchemaAttr = { required?: boolean; default?: unknown };
 
+/** Real fields that schema.json leaves out because they are pydantic aliases (counted across every example.yaml). */
+const ALIASED_FIELDS = new Set(["model", "schema", "workspace", "project", "exclude", "on_materialize"]);
+
 const PLACEHOLDER = /__[A-Z][A-Z0-9_]*__|<placeholder[^>]*>|\bTODO\b|\bCHANGEME\b/;
 
 function walk(v: unknown, visit: (key: string, value: unknown) => void) {
@@ -97,6 +100,18 @@ export async function checkAnswer(
           .filter(([k, a]) => a && a.required === true && a.default === undefined && !(k in attrs))
           .map(([k]) => k);
         if (missing.length) problems.push(`${name}: missing required field(s) ${missing.join(", ")}.`);
+        // A field the schema doesn't have fails `dg check defs` (components reject unknown keys). Schemas leave
+        // out pydantic-aliased fields, so those names pass, and so does one the agent vouches for in assumptions.
+        const known = Object.keys(schemaAttrs);
+        const said = JSON.stringify(answer.assumptions ?? "");
+        const unknown = known.length
+          ? Object.keys(attrs).filter((k) => !(k in schemaAttrs!) && !ALIASED_FIELDS.has(k) && !said.includes(k))
+          : [];
+        if (unknown.length) {
+          problems.push(`${name}: ${unknown.map((k) => JSON.stringify(k)).join(", ")} ${unknown.length === 1 ? "is not a field" : "are not fields"} ` +
+            "in this component's schema, so `dg check defs` would reject it. Remove it or use the schema's field name. " +
+            "If it is a real field the schema omits (an alias), name it in assumptions.");
+        }
       }
       for (const n of strings(attrs.asset_name)) produced.add(n);
       const prefixes = strings(attrs.asset_name_prefix);
