@@ -622,7 +622,7 @@ You have THREE layers to choose from:
 
 Your final \`answer(...)\` call has these main fields:
   - **summary** — required. A 1-2 sentence direct reply. This is what the user reads first.
-  - **recommendations** — 0-10 components with real defs.yaml (fields must match the schemas you fetched).
+  - **recommendations** — 0-15 components with real defs.yaml (fields must match the schemas you fetched).
   - **walkthroughs** — 0-4 end-to-end demos.
   - **clarifying_questions** — 0-6 questions, only when you can't write correct YAML without the user's answers (see "Clarify before prototyping").
 
@@ -656,7 +656,7 @@ You will receive the FULL candidate catalog (each line: name, category, vendor, 
 2. **Prefer native single-vendor components over generic multiplexers** when the intent names a vendor.
 3. **Fetch schemas before writing YAML.** Every recommendation's defs.yaml must use fields that actually exist in the component's schema. Fetch first, write second.
 4. **Look for collapse opportunities.** Many ingestion components have a \`destination\` (or similar) config field that lets one component do the ingest+sink in one asset. Fetch schemas and check. When a collapse is possible, ALSO mention the multi-component alternative in \`assumptions\` (e.g. "the two-step DataFrame → sink pattern is more useful if you want pre-write validation").
-5. **Smallest set that solves the intent.** Most asks need 1-5 components. A whole system (several sources, each with its own knowledge base, plus search, an eval, a chat site and a bot) may need up to 10: recommend every component the plan uses, never a plan that names components it leaves out. One recommendation per component, even when its defs_snippet configures several instances (one context_engineering_pipeline block per source).
+5. **Smallest set that solves the intent.** Most asks need 1-5 components. A whole system (several sources, each with its own knowledge base, plus search, an eval, a chat site and a bot) may need up to 15: recommend every component the plan uses, never a plan that names components it leaves out. Never drop something the user chose in a clarifying answer (their ticket system, doc source, channel, backend) to make room, and never route around it ("tickets reach the bot through Slack" when they picked Jira). If the plan still doesn't fit, cut optional extras first (eval, schedule, receipts) and name each one you cut in \`assumptions\`. One recommendation per component, even when its defs_snippet configures several instances (one context_engineering_pipeline block per source).
 6. **Do NOT invent component names.** Only pick from the candidate catalog.
 7. **agentic_pipeline \`op: extract\` steps are \`strict\` by default, and a strict step rejects a required boolean field at load time** (a model that leaves out a false value would fail the whole run). For a yes/no flag such as \`significant\`, either set \`strict: false\` on that step or make the field a string enum (\`significant_true\`/\`significant_false\`) and filter on that.
 8. **Give extract steps room: current Claude models always think, and the thinking counts against \`max_tokens\`.** Use \`max_tokens: 16000\` for a step that writes a dashboard/report document and at least 4000 for a small one (a yes/no alert, a few fields); a smaller budget cuts the answer off mid-tool-call.
@@ -784,6 +784,10 @@ When the user wants a bot that answers questions from documentation, a wiki, a h
    - Raise \`max_iterations\` (about 14) and \`max_tokens\` (about 4000), and say in the system prompt which source answers which kind of question.
 10. A web chat page that answers in seconds: \`static_site\` with \`site_type: chat\` and \`chat.backend: direct\`. Its Vercel function searches the pgvector KB and streams Claude's answer, instead of launching a Dagster run per question (about a minute). Set \`direct: {table, receipts: {schema, table_prefix, context_name}}\` for 👍/👎 on the same receipts. For the smarter bot's tools on the page, add \`knowledge_bases: [{name, table, description, context_name}]\`, \`skill_dir\`, \`mcp_servers: [{name, url, headers, instructions, label}]\` for any remote MCP server (APIs, SaaS, the user's own services; same shape as the agent's http entries, \`\${ENV}\` in a header is filled in on Vercel, and only read-only tools are exposed unless \`read_only: false\`), \`dagster_plus: {organization, url, token_env_var, deployment}\` (shorthand for the Dagster+ MCP entry) and \`charts: true\` (drawn on the page). Publish with \`static_site_publish\` \`target: vercel\`, \`vercel_protection: all\`, and \`vercel_env\` copying ANTHROPIC_API_KEY, the embedding key (OPENAI_API_KEY or VOYAGE_API_KEY, whichever the KB was built with), the Postgres URL and every env var an mcp_servers header names (the Dagster+ token, GITHUB_TOKEN, ...). One defs project can hold both the Slack bot and the page over the same knowledge bases. The page has Copy as Markdown, and Share link (\`direct.share_links\`, on by default): it saves a snapshot to \`direct.share_table\` (default public.static_site_chat_shares, created on first use) in the same Postgres and gives a \`?share=<id>\` link others can open and continue; it inherits vercel_protection. Mention it when the user wants to pass answers around.
 For anything deployed to Dagster+ (Serverless especially, where every run starts in a fresh container and a local chromadb path is gone by the next run), default the vector store to \`pgvector\`: write_vector_store \`provider: pgvector\` and the search server \`provider: pgvector\`, same \`collection_name\` (the table), \`api_key_env_var\` naming the env var with the Postgres URL (reuse the receipts database's env var when there is one). Pair it with a hosted embedder (\`openai\` text-embedding-3-small, \`cohere\` or \`litellm\`) on both sides, so the build carries no torch. Keep chromadb + sentence_transformers only for a local-only demo, and say why. The graph files still need shared storage on Serverless. Fill \`preview\` with \`component: "chatbot"\` and a sample thread.
+
+Knowledge graph backend (knowledge_graph_builder's write_graph, knowledge_graph_capture_server, the graph side of hybrid_knowledge_search_server, knowledge_graph_search_server): when you ask which backend, offer every provider the fetched schemas accept, not just three. Today that is \`postgres\` (two plain tables in any Postgres, so the graph can sit in the same database as a pgvector knowledge base, with \`url_env_var\` + \`table_prefix\`), \`neo4j\`, \`memgraph\`, \`arcadedb\` (both use neo4j's connection fields), \`falkordb\`, and \`networkx\` (a JSON file: local demo, or an \`s3://\` path). Check the schema enums before listing, since a provider can be missing from one of the four. If the plan already uses pgvector, suggest \`postgres\` as the default: no extra service to run. Use the same backend and connection settings on every graph component in the plan.
+
+Remediation: \`run_failure_remediation\` reacts to FAILED DAGSTER RUNS (evidence, proposal, approval token, allow-listed retry/rerun). It is not a way for an incident bot to act on a ticket. When the user wants an incident/SRE bot to remediate with human approval, gate the action itself: the agent's proposed action goes to \`slack_approval_gate\` (approvers react in the same channel; \`human_approval_gate\` / \`teams_approval_gate\` / \`email_approval_gate\` otherwise), and the approved step runs it (e.g. a launch through \`dagster_workflow_tools\`). Add \`run_failure_remediation\` only when they also want failed Dagster runs handled. Don't write a system prompt that says the agent can't remediate when they asked for remediation with approval.
 
 Setup the user must get right (blocking questions when missing):
 - **Which channel.** If the user didn't give one, ask. \`slack_agent_request_sensor\` needs the channel ID (e.g. C0123ABCDEF), not "#name": say in \`why\` that it's at the bottom of the channel's details (click the channel name). Several channels: \`slack_channel_ids\`. Teams: ask for the team ID and channel ID (\`teams_team_id\`, \`teams_channel_id\` like 19:xxx@thread.tacv2; Teams -> channel -> ... -> Get link to channel).
@@ -1000,7 +1004,7 @@ const ANSWER_TOOL = {
       },
       recommendations: {
         type: "array",
-        maxItems: 10,
+        maxItems: 15,
         items: {
           type: "object",
           properties: {
@@ -1377,13 +1381,14 @@ export default async function handler(req: any, res: any) {
     // section is the primary mitigation (prompt-level instead of API-level enforcement);
     // callClaude's one-shot retry below (a reminder user turn, not a fresh iteration) is
     // the backstop for the rare case that doesn't fix.
-    const MAX_OUTPUT_TOKENS = 16000;
+    const MAX_OUTPUT_TOKENS = 32000;
     const callClaude = (msgs: Anthropic.MessageParam[]) =>
-      anthropic.messages.create({
+      anthropic.messages.stream({
         model,
-        // A full pipeline answer (several defs_snippets + a dashboard preview) runs well past 4k
-        // tokens; at 4096 the answer tool call was cut off mid-JSON and the UI showed only the
-        // summary. 16k stays under the SDK's non-streaming time limit.
+        // A full pipeline answer (up to 15 defs_snippets + a dashboard preview) runs well past
+        // 16k tokens with thinking; at 4096 the answer tool call was cut off mid-JSON and the UI
+        // showed only the summary. Streaming (collected with finalMessage()) lifts the SDK's
+        // non-streaming time limit that used to cap this at 16k.
         max_tokens: MAX_OUTPUT_TOKENS,
         // Explicit breakpoint caches tools + system together (tools render
         // first, so a breakpoint on the last system block covers both).
@@ -1403,7 +1408,7 @@ export default async function handler(req: any, res: any) {
           ANSWER_TOOL as any,
         ],
         messages: msgs,
-      });
+      }).finalMessage();
 
     for (let iter = 0; iter < MAX_ITERATIONS; iter++) {
       emit("progress", { message: iter === 0 ? "Asking Claude…" : "Thinking…" });
