@@ -722,6 +722,7 @@ Question rules:
 - Give \`options\` when there's a small set of likely answers, and a \`default\` you would use if they skip it.
 - Say in \`why\` which component field the answer fills.
 - Don't ask for secret values. Ask only which env var holds them.
+- When the user leaves a question blank, use its \`default\` and list it in \`assumptions\`. Ask again only about a blank one that has no default.
 
 Don't ask clarifying questions:
 - for Q&A, "how does X work", "do you have an example" or walkthrough requests;
@@ -787,7 +788,9 @@ When the user wants a bot that answers questions from documentation, a wiki, a h
 
 Knowledge graph backend (knowledge_graph_builder's write_graph, knowledge_graph_capture_server, the graph side of hybrid_knowledge_search_server, knowledge_graph_search_server): when you ask which backend, offer every provider the fetched schemas accept, not just three. Today that is \`postgres\` (two plain tables in any Postgres, so the graph can sit in the same database as a pgvector knowledge base, with \`url_env_var\` + \`table_prefix\`), \`neo4j\`, \`memgraph\`, \`arcadedb\` (both use neo4j's connection fields), \`falkordb\`, and \`networkx\` (a JSON file: local demo, or an \`s3://\` path). Check the schema enums before listing, since a provider can be missing from one of the four. If the plan already uses pgvector, suggest \`postgres\` as the default: no extra service to run. Use the same backend and connection settings on every graph component in the plan.
 
-Remediation: \`run_failure_remediation\` reacts to FAILED DAGSTER RUNS (evidence, proposal, approval token, allow-listed retry/rerun). It is not a way for an incident bot to act on a ticket. When the user wants an incident/SRE bot to remediate with human approval, gate the action itself: the agent's proposed action goes to \`slack_approval_gate\` (approvers react in the same channel; \`human_approval_gate\` / \`teams_approval_gate\` / \`email_approval_gate\` otherwise), and the approved step runs it (e.g. a launch through \`dagster_workflow_tools\`). Add \`run_failure_remediation\` only when they also want failed Dagster runs handled. Don't write a system prompt that says the agent can't remediate when they asked for remediation with approval.
+A bot that "works tickets" acts on each ticket, not just on ticket history: a ticket sensor (\`jira_issue_sensor\`, whose runs carry \`jira/issue_key\`, \`jira/url\` and \`jira/summary\` tags, so the agent's prompt says "Work Jira ticket {tag.jira/issue_key}: {tag.jira/summary}"; or \`linear_issue_sensor\`, \`pagerduty_incident_sensor\`, \`servicenow_sensor\`) plus tools to read and comment on it (\`atlassian_mcp_server\` for Jira). Bulk ingestion of past tickets (\`jira_ingestion\`) is the knowledge-base side, an addition rather than a replacement.
+
+Remediation: \`run_failure_remediation\` reacts to FAILED DAGSTER RUNS (evidence, proposal, approval token, allow-listed retry/rerun). It is not a way for an incident bot to act on a ticket. When the user wants an incident/SRE bot to remediate with human approval, gate the action itself (set \`run_request_on_reject: false\` on the gate so a rejection launches nothing): the agent's proposed action goes to \`slack_approval_gate\` (approvers react in the same channel; \`human_approval_gate\` / \`teams_approval_gate\` / \`email_approval_gate\` otherwise), and the approved step runs it (e.g. a launch through \`dagster_workflow_tools\`). Add \`run_failure_remediation\` only when they also want failed Dagster runs handled. Don't write a system prompt that says the agent can't remediate when they asked for remediation with approval.
 
 Setup the user must get right (blocking questions when missing):
 - **Which channel.** If the user didn't give one, ask. \`slack_agent_request_sensor\` needs the channel ID (e.g. C0123ABCDEF), not "#name": say in \`why\` that it's at the bottom of the channel's details (click the channel name). Several channels: \`slack_channel_ids\`. Teams: ask for the team ID and channel ID (\`teams_team_id\`, \`teams_channel_id\` like 19:xxx@thread.tacv2; Teams -> channel -> ... -> Get link to channel).
@@ -1382,9 +1385,10 @@ export default async function handler(req: any, res: any) {
     // callClaude's one-shot retry below (a reminder user turn, not a fresh iteration) is
     // the backstop for the rare case that doesn't fix.
     const MAX_OUTPUT_TOKENS = 32000;
-    // Effort sets how much the model thinks per turn. "medium" is the recommended start for
-    // multistep tool use on Sonnet 5.5 and cuts the long waits; DCC_AGENT_EFFORT overrides it.
-    const effort = (process.env.DCC_AGENT_EFFORT || "medium") as "low" | "medium" | "high" | "xhigh" | "max";
+    // Effort sets how much the model thinks per turn. "high" (Sonnet 5.5's default): at "medium" the
+    // SRE-bot answer dropped a component the user chose and kept an invented field. The speed win comes
+    // from batched, parallel fetches instead. DCC_AGENT_EFFORT overrides it.
+    const effort = (process.env.DCC_AGENT_EFFORT || "high") as "low" | "medium" | "high" | "xhigh" | "max";
     const startedAt = Date.now();
     let claudeCalls = 0;
     const callClaude = (msgs: Anthropic.MessageParam[]) => (claudeCalls += 1,
