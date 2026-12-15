@@ -842,7 +842,7 @@ export function Home() {
               New in the catalog
             </h2>
             <span style={{ fontSize: 13, color: "var(--text-dim)" }}>
-              Latest entries in the manifest (often appended last)
+              Most recently added components, newest first
             </span>
           </div>
           <div
