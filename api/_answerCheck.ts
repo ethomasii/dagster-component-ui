@@ -7,6 +7,113 @@
  * Pure apart from `loadSchema`; a file starting with "_" in api/ is not deployed as a route.
  */
 import { isMap, isPair, isScalar, parseAllDocuments, visit } from "yaml";
+import Ajv2020 from "ajv/dist/2020.js";
+
+/** The JSON schema `dg check defs` validates a component's attributes against (library_snapshot.json), by class name. */
+export type LoadModelSchema = (className: string) => Promise<Record<string, unknown> | null>;
+
+const ajv = new (Ajv2020 as any)({ strict: false, allErrors: false, validateFormats: false });
+const validators = new Map<string, ((v: unknown) => boolean) & { errors?: any[] | null }>();
+
+function valueAt(root: unknown, pointer: string): unknown {
+  let cur: any = root;
+  for (const part of pointer.split("/").slice(1)) {
+    if (cur == null) return undefined;
+    cur = cur[part.replace(/~1/g, "/").replace(/~0/g, "~")];
+  }
+  return cur;
+}
+
+/** Schema errors dg would raise, minus ones on {{ env.X }}-style template strings (resolved at load time). */
+function compileFor(id: string, schema: Record<string, unknown>) {
+  let v = validators.get(id);
+  if (!v) {
+    try {
+      v = ajv.compile({ ...schema, $id: `dcc:${id}` });
+    } catch {
+      return null;
+    }
+    validators.set(id, v!);
+  }
+  return v!;
+}
+
+const allowsOnlyString = (prop: any): boolean => {
+  if (!prop || typeof prop !== "object") return false;
+  const types = new Set<string>();
+  const add = (p: any) => {
+    if (!p) return;
+    if (typeof p.type === "string") types.add(p.type);
+    if (Array.isArray(p.type)) p.type.forEach((t: string) => types.add(t));
+    (p.anyOf ?? p.oneOf ?? []).forEach(add);
+  };
+  add(prop);
+  return types.has("string") && !types.has("integer") && !types.has("number");
+};
+
+async function schemaErrors(className: string, attrs: Record<string, unknown>, load: LoadModelSchema): Promise<string[]> {
+  const schema = await load(className).catch(() => null);
+  if (!schema) return [];
+  const out: string[] = [];
+  // Dagster resolves YAML values through its template engine, which turns a quoted "1" into the number 1,
+  // so a string-only field fails with a value that looks like a number.
+  const props = (schema.properties ?? {}) as Record<string, unknown>;
+  for (const [k, v] of Object.entries(attrs)) {
+    if (typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v.trim()) && allowsOnlyString(props[k])) {
+      out.push(`${k}: "${v}" reaches the component as a number (Dagster's template resolution); use a non-numeric value such as "v${v}"`);
+    }
+  }
+  const validate = compileFor(className, schema);
+  if (!validate || validate(attrs)) return out;
+  // A list of steps picks each item's shape by its `op`; validate an item against the shape its op names,
+  // so the message describes that shape instead of the first alternative tried.
+  const defs = (schema.$defs ?? {}) as Record<string, any>;
+  const byOp = new Map<string, string>();
+  for (const [name, d] of Object.entries(defs)) {
+    const c = d?.properties?.op?.const ?? (Array.isArray(d?.properties?.op?.enum) && d.properties.op.enum.length === 1 ? d.properties.op.enum[0] : undefined);
+    if (typeof c === "string") byOp.set(c, name);
+  }
+  if (byOp.size) {
+    const seen = new Set<string>();
+    for (const e of validate.errors ?? []) {
+      const m = /^(.*\/\d+)(\/|$)/.exec(e.instancePath || "");
+      if (!m || seen.has(m[1])) continue;
+      const item = valueAt(attrs, m[1]) as Record<string, unknown> | undefined;
+      const def = item && typeof item.op === "string" ? byOp.get(item.op) : undefined;
+      if (!def) continue;
+      seen.add(m[1]);
+      const sub = compileFor(`${className}__${def}`, { $ref: `#/$defs/${def}`, $defs: defs });
+      if (!sub || sub(item)) continue;
+      const hinted = new Set<string>();
+      for (const se of sub.errors ?? []) {
+        const at = valueAt(item, se.instancePath);
+        if (typeof at === "string" && at.includes("{{")) continue;
+        // anyOf [shape, null] reports "must be null" and "must match a schema in anyOf" too: noise.
+        if (se.keyword === "anyOf" || (se.keyword === "type" && se.params?.type === "null")) continue;
+        const defName = /#\/\$defs\/([^/]+)\//.exec(se.schemaPath || "")?.[1];
+        const hint = defName && defName !== def && !hinted.has(defName) && typeof defs[defName]?.description === "string"
+          ? ` (expected: ${String(defs[defName].description).slice(0, 180)})` : "";
+        if (hint) hinted.add(defName!);
+        const where = `${m[1].slice(1).replace(/\//g, ".")}${se.instancePath.replace(/\//g, ".")}`;
+        out.push(se.keyword === "additionalProperties"
+          ? `${where} (op ${item.op}): "${se.params?.additionalProperty}" is not a field of this step`
+          : `${where} (op ${item.op}): ${se.message}${se.params?.allowedValues ? ` ${JSON.stringify(se.params.allowedValues)}` : ""}${hint}`);
+        if (out.length >= 3) return out;
+      }
+    }
+    if (seen.size) return out;
+  }
+  for (const e of validate.errors ?? []) {
+    const at = valueAt(attrs, e.instancePath);
+    if (typeof at === "string" && at.includes("{{")) continue;
+    const where = e.instancePath ? e.instancePath.slice(1).replace(/\//g, ".") : "attributes";
+    if (e.keyword === "additionalProperties") out.push(`${where}: "${e.params?.additionalProperty}" is not allowed here`);
+    else if (e.keyword === "anyOf" || e.keyword === "oneOf") out.push(`${where}: matches none of the allowed shapes (check each field against the schema)`);
+    else out.push(`${where}: ${e.message}${e.params?.allowedValues ? ` ${JSON.stringify(e.params.allowedValues)}` : ""}`);
+    if (out.length >= 3) break;
+  }
+  return out;
+}
 
 export type CheckedRec = { component_name: string; defs_snippet?: string | null };
 export type CheckedAnswer = {
@@ -40,6 +147,7 @@ const typeTail = (t: unknown) => (typeof t === "string" ? t.split(".").pop() ?? 
 export async function checkAnswer(
   answer: CheckedAnswer,
   loadSchema: (componentName: string) => Promise<unknown>,
+  loadModelSchema?: LoadModelSchema,
 ): Promise<string[]> {
   // A draft that asks clarifying questions may hold <placeholder: ...> values on purpose.
   if (answer.clarifying_questions && answer.clarifying_questions.length) return [];
@@ -48,6 +156,8 @@ export async function checkAnswer(
   const resources = new Set<string>();
   const assetRefs: { name: string; key: string }[] = [];
   const resourceRefs: { name: string; key: string }[] = [];
+  const checkNames = new Map<string, string>(); // "asset::check" -> component
+  const said = JSON.stringify(answer.assumptions ?? "");
 
   for (const rec of answer.recommendations ?? []) {
     const snippet = rec.defs_snippet ?? "";
@@ -80,6 +190,9 @@ export async function checkAnswer(
       const js = d.toJS();
       if (js && typeof js === "object") parsed.push(js as Record<string, unknown>);
     }
+    // PyYAML (YAML 1.1), which Dagster uses, reads these bare keys as booleans: `on:` becomes `True:`.
+    const boolKey = snippet.match(/^\s*-?\s*(on|off|yes|no|y|n|true|false)\s*:/im);
+    if (boolKey) problems.push(`${name}: the key ${boolKey[1]}: is read as a boolean by Dagster's YAML loader (YAML 1.1). Quote it: '${boolKey[1]}':`);
     const m = snippet.match(PLACEHOLDER);
     if (m) problems.push(`${name}: replace the placeholder "${m[0]}" with a real value (or a sensible default).`);
 
@@ -103,7 +216,6 @@ export async function checkAnswer(
         // A field the schema doesn't have fails `dg check defs` (components reject unknown keys). Schemas leave
         // out pydantic-aliased fields, so those names pass, and so does one the agent vouches for in assumptions.
         const known = Object.keys(schemaAttrs);
-        const said = JSON.stringify(answer.assumptions ?? "");
         const unknown = known.length
           ? Object.keys(attrs).filter((k) => !(k in schemaAttrs!) && !ALIASED_FIELDS.has(k) && !said.includes(k))
           : [];
@@ -113,19 +225,52 @@ export async function checkAnswer(
             "If it is a real field the schema omits (an alias), name it in assumptions.");
         }
       }
+      if (loadModelSchema && typeof doc.type === "string") {
+        for (const e of await schemaErrors(typeTail(doc.type), attrs, loadModelSchema)) {
+          problems.push(`${name}: \`dg check defs\` would reject this YAML: ${e}.`);
+        }
+      }
+      // Code the answer doesn't ship: a module outside the registry package can't be imported.
+      walk(attrs, (k, v) => {
+        if (!/(^|_)module$/.test(k)) return;
+        for (const mod of strings(v)) {
+          if (!mod.startsWith("dagster_community_components") && !said.includes(mod.split(".")[0])) {
+            problems.push(`${name}: ${k}: ${mod} points at Python code that doesn't exist in a fresh project. Use a registry component for that step, or say in assumptions that the user writes ${mod}.`);
+          }
+        }
+      });
+      const steps = Array.isArray(attrs.steps) ? (attrs.steps as Record<string, unknown>[]) : [];
+      const partitioned = /partition/i.test(JSON.stringify(attrs));
+      for (const st of steps) {
+        if (!st || typeof st !== "object") continue;
+        if (st.op === "map" && typeof st.prompt_template === "string" && st.prompt_template.includes("{text}")) {
+          problems.push(`${name}: step ${st.id} (map) reads {text}, the whole source; a map step's placeholder for the current item is {item}.`);
+        }
+        if (st.op === "approve" && partitioned && typeof st.key === "string" && !st.key.includes("{")) {
+          problems.push(`${name}: approve step ${st.id} uses the fixed key "${st.key}", so one approval would clear every partition. Include {partition_key} in key, or leave key out.`);
+        }
+      }
+      if (/Check/.test(typeTail(doc.type))) {
+        const asset = strings(attrs.asset_key ?? attrs.asset_name ?? attrs.target_asset)[0] ?? "";
+        const check = strings(attrs.check_name ?? attrs.name)[0] ?? typeTail(doc.type);
+        const k = `${asset}::${check}`;
+        if (asset && checkNames.has(k)) problems.push(`${name}: a second check named "${check}" on asset "${asset}" (also in ${checkNames.get(k)}); give each check its own check_name or name.`);
+        else if (asset) checkNames.set(k, name);
+      }
       for (const n of strings(attrs.asset_name)) produced.add(n);
+      const isCheck = /Check|Sensor/.test(typeTail(doc.type));
+      if (!isCheck) for (const n of strings(attrs.asset_key)) produced.add(n);
       const prefixes = strings(attrs.asset_name_prefix);
       walk(attrs, (k, v) => {
         if (k === "id" || k === "name") for (const id of strings(v)) for (const p of prefixes) produced.add(`${p}_${id}`);
         if (k === "resource_key" || k === "mcp_server_resource_key") strings(v).forEach((r) => resources.add(r));
         if (k === "server_resource_key") strings(v).forEach((r) => resourceRefs.push({ name, key: r }));
-        if (k.endsWith("asset_key") || k === "deps") strings(v).forEach((r) => assetRefs.push({ name, key: r }));
+        if ((k.endsWith("asset_key") && !(k === "asset_key" && !isCheck && v === attrs.asset_key)) || k === "deps") strings(v).forEach((r) => assetRefs.push({ name, key: r }));
       });
       for (const p of prefixes) produced.add(`${p}_outcome`);
     }
   }
 
-  const said = JSON.stringify(answer.assumptions ?? "");
   const norm = (k: string) => k.replace(/^\/+|\/+$/g, "");
   for (const r of assetRefs) {
     const key = norm(r.key);

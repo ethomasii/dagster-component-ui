@@ -134,6 +134,21 @@ async function loadComponentSchema(component: ManifestComponent): Promise<unknow
   return data;
 }
 
+// Each component's attribute JSON schema, exactly what `dg check defs` validates YAML against.
+// ~16 MB, so fetched once per warm instance and only when an answer is being checked.
+const LIBRARY_SNAPSHOT_URL =
+  "https://raw.githubusercontent.com/eric-thomas-dagster/dagster-component-templates/main/dagster_community_components/library_snapshot.json";
+let snapshotPromise: Promise<Record<string, { schema?: Record<string, unknown> }>> | null = null;
+let snapshotAt = 0;
+async function loadModelSchema(className: string): Promise<Record<string, unknown> | null> {
+  if (!snapshotPromise || Date.now() - snapshotAt > SCHEMA_CACHE_TTL_MS) {
+    snapshotAt = Date.now();
+    snapshotPromise = fetch(LIBRARY_SNAPSHOT_URL).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+  }
+  const snap = await snapshotPromise;
+  return snap[className]?.schema ?? null;
+}
+
 async function loadComponentReadme(component: ManifestComponent): Promise<string> {
   if (!component.readme_url) {
     return `[error: component '${component.name}' has no readme_url]`;
@@ -1676,7 +1691,7 @@ export default async function handler(req: any, res: any) {
         const problems = await checkAnswer(finalAnswer as any, async (name) => {
           const c = componentsByName.get(name);
           return c ? loadComponentSchema(c) : null;
-        }).catch(() => [] as string[]);
+        }, loadModelSchema).catch(() => [] as string[]);
         if (problems.length) {
           repairsLeft -= 1;
           emit("progress", { message: `Checking the answer: fixing ${problems.length} problem(s)…` });
