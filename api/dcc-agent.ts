@@ -377,6 +377,25 @@ const PLAYBOOKS: Playbook[] = [
     boost_components: ["audio_diarized_transcriber", "litellm_audio_transcription", "litellm_text_to_speech", "cloud_text_to_speech_asset", "veo_video_generation", "gemini_image_generation", "video_audio_extract_asset"],
   },
   {
+    name: "learning-loop",
+    match: /\b(get|gets|getting) (better|smarter)\b|\bimprov(e|es|ing) (over time|with (every|each))|\blearn(s|ing)? (from|as it goes|over time)|\bas it goes\b|\bwith every (incident|ticket|question|answer|run|case)\b|self[- ]improving|feedback loop|\breceipts?\b|\bprove (it|that it) (works|is working|improves)/i,
+    hint:
+      "The user wants an agent that GETS BETTER over time. That claim needs a measurable loop, and a short prompt never says how 'better' is measured, so ASK about it. These questions outrank any question that has a sensible default: put defaults (graph or vector backend = postgres, env var names, seeding from history = yes, schedules) in assumptions instead of spending question slots on them. Ask (with options and defaults): (1) Which signals say an answer was good or bad? Options: thumbs reactions on the bot's reply, the final resolution matching the bot's top hypothesis, the ticket or incident being reopened, a human editing or overriding the answer. Default: reactions + resolution match + reopen. (2) Keep context receipts, i.e. a record of which documents and graph entities each answer retrieved, used and excluded, plus the recipe version, so any answer can be audited and good or bad context gains or loses weight? Default: yes. (3) How should improvement be shown? Options: a weekly scorecard asset (answers given, % matching the final resolution, time to first answer, thumbs ratio, context that gained or lost the most weight), a per-ticket audit asset (the answer, the exact context it saw, every outcome), both. Default: both. Wiring when receipts are on: context_receipt_store (one shared store, usage_sensor_enabled, rebuild_asset_keys on the knowledge base) + the search server writes a receipt per retrieval (hybrid_knowledge_search_server or knowledge_graph_search_server receipts_* fields) + slack_reply watch_reactions and log_answers (reactions become outcomes) + receipt_outcome_ingestion for resolution and reopen outcomes (incremental, outcome_ref dedupes) + context_engineering_pipeline receipts block (learned priors, quarantine of misleading context, regression_check) + knowledge_graph_builder on resolved tickets (provenance, alias resolution, sync_mode upsert) so the graph grows with every resolved ticket + sql_transform assets for the scorecard and audit + cron_schedule. Fetch each schema before writing YAML.",
+    boost_components: [
+      "context_receipt_store",
+      "receipt_outcome_ingestion",
+      "context_receipt_sync",
+      "context_engineering_pipeline",
+      "knowledge_graph_builder",
+      "knowledge_graph_capture_server",
+      "knowledge_graph_search_server",
+      "hybrid_knowledge_search_server",
+      "slack_reply",
+      "sql_transform",
+      "cron_schedule",
+    ],
+  },
+  {
     name: "docs-chatbot",
     match: /chat ?bot|\b(slack|teams) bot\b|\bq ?& ?a bot\b|\bask (our|the) (docs|documentation|wiki|handbook)\b|answers? questions? (from|about|using) (our |the )?(docs|documentation|wiki|handbook|knowledge base|runbooks)|understands? (our |the )?(docs|documentation)|knowledge base|\brag\b/i,
     hint:
