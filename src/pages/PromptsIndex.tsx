@@ -305,6 +305,17 @@ function PromptCard({ p }: { p: DccPrompt }) {
             Live site <ArrowRight size={13} aria-hidden />
           </a>
         ) : null}
+        {p.demo && !p.site ? (
+          <a
+            href={p.demo}
+            target="_blank"
+            rel="noreferrer"
+            title="Built by Dagster from this prompt's project, with sample data"
+            style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, fontWeight: 600, color: "var(--cyan)", textDecoration: "none" }}
+          >
+            Demo site <ArrowRight size={13} aria-hidden />
+          </a>
+        ) : null}
       </div>
     </article>
   );
