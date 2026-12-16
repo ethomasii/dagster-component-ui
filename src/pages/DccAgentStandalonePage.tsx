@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Sparkles } from "lucide-react";
 import { DccAgentChatPanel, useDccAgentChat } from "../components/DccAgentWidget";
 
@@ -12,6 +13,19 @@ import { DccAgentChatPanel, useDccAgentChat } from "../components/DccAgentWidget
  */
 export function DccAgentStandalonePage() {
   const chat = useDccAgentChat();
+
+  // /dcc-agent?q=<request> starts a fresh chat with the request typed in, ready to send. It is not
+  // sent automatically, so a shared link costs nothing until the visitor presses Ask.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const q = url.searchParams.get("q")?.trim();
+    if (!q) return;
+    chat.reset();
+    chat.setIntent(q.slice(0, 4000));
+    url.searchParams.delete("q");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div
