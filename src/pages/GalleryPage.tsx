@@ -51,6 +51,12 @@ const ITEMS: Item[] = [
     blurb: "Every asset check's latest result and 30-day pass rate, worst first." },
   { title: "Human review site", kind: "Review page", promptN: 61, signIn: true, url: "https://ask-dagster-reviews.vercel.app",
     blurb: "Agent outputs waiting for a person: approve, edit or reject, and the pipeline continues." },
+  { title: "Live ticket triage feed", kind: "Feed", url: "https://ethomasii.github.io/triage-feed/",
+    blurb: "New GitHub issues triaged by an agent every hour. Low-confidence or high-priority ones wait for a person to approve." },
+  { title: "Verified answers", kind: "Dashboard", url: "https://ethomasii.github.io/verified-answers/",
+    blurb: "An agent's NYC taxi numbers, each one re-computed in the warehouse before it is shown. Weekly." },
+  { title: "Bot that learns", kind: "Dashboard", url: "https://ethomasii.github.io/bot-learning/",
+    blurb: "What the support bot learned from feedback, updated daily." },
   { title: "55 demo sites", kind: "Demo sites", url: "https://ethomasii.github.io/dcc-demos/",
     blurb: "One site per pipeline request, built by Dagster from the project the DCC agent generated, with sample data. Built once." },
 ];
