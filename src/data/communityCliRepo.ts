@@ -21,3 +21,8 @@ export const COMMUNITY_CLI_WEB_BASE = `https://github.com/${OWNER}/${REPO}`;
 
 /** github.com tree URL — for browsing a folder on GitHub. */
 export const COMMUNITY_CLI_TREE_BASE = `${COMMUNITY_CLI_WEB_BASE}/tree/${BRANCH}`;
+
+/** Owner / repo / branch, for CDNs that address the repo by parts (jsDelivr). */
+export const COMMUNITY_CLI_OWNER = OWNER;
+export const COMMUNITY_CLI_REPO = REPO;
+export const COMMUNITY_CLI_BRANCH = BRANCH;
