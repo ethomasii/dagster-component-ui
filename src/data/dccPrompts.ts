@@ -208,7 +208,7 @@ export const DCC_PROMPTS: DccPrompt[] = [
     "title": "Checks that block downstream agents",
     "tier": 4,
     "prompt": "Add blocking asset checks to raw_orders: no null order IDs, amounts between 0 and 100,000, and row count within 30% of the 7-day average. If any check fails, the downstream order_risk_agent asset must not run for that partition, and a Slack alert goes to #data-incidents with the failing check and sample rows. When the data is fixed and checks pass, the agent runs automatically.",
-    "example": null
+    "example": "dcc_blocking_checks"
   },
   {
     "n": 29,
