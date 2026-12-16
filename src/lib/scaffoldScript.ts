@@ -9,7 +9,7 @@ export type ScaffoldRec = {
 };
 
 import classIds from "./componentClassIds.json";
-import { askHeader, askLines, askTokens, todoLines, type AskToken } from "../../api/_setupShell";
+import { askHeader, askLines, askTokens, stopUntilReadyLines, todoLines, type AskToken } from "../../api/_setupShell";
 
 const CLI = "uvx --from dagster-community-components-cli";
 
@@ -260,7 +260,10 @@ export function buildDeployScript(recs: ScaffoldRec[], opts: DeployOptions, assu
     "",
     "# 5. Sign in to Dagster+ and copy env vars there",
     ...dagsterPlusLoginAndEnv(vars),
-    "# 6. Deploy",
+    "# 6. What is still missing (SETUP_TODO.md), checked before deploying",
+    ...todoLines(tokens, vars, defs, "dagster-plus"),
+    ...stopUntilReadyLines(defs),
+    "# 7. Deploy",
     'if [ "$VIA" = docker ]; then',
     "  # Builds an image with Docker and uploads it to your Dagster+ prod deployment (a few minutes).",
     `  ${deployCmd}`,
@@ -291,7 +294,6 @@ export function buildDeployScript(recs: ScaffoldRec[], opts: DeployOptions, assu
     '  echo "  https://github.com/$REPO/actions"',
     "fi",
     "",
-    ...todoLines(tokens, vars, defs, "dagster-plus"),
     'if [ "$TODO_LEFT" = 1 ]; then echo "Runs that need the values in SETUP_TODO.md fail until you set them (keys: Dagster+ > Deployment > Environment variables)."; fi',
     'if [ "$VIA" = docker ]; then',
     '  echo "✓ Deployed. Open Dagster+ (https://dagster.cloud) to see it."',

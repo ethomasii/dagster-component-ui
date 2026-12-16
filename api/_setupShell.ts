@@ -148,3 +148,35 @@ export function todoLines(tokens: AskToken[], envVars: [string, string][], defsD
   );
   return out;
 }
+
+/**
+ * For a deploy: when SETUP_TODO.md still has items (run after todoLines), deploy every schedule and sensor the
+ * YAML starts as RUNNING as STOPPED instead, so a first deploy doesn't launch runs that fail for want of those
+ * values. Adds turning them back on as the last item in SETUP_TODO.md. Does nothing when nothing is missing.
+ */
+export function stopUntilReadyLines(defsDir: string): string[] {
+  return [
+    "# Something is still missing, so schedules and sensors deploy STOPPED (their runs would fail until it's set).",
+    'if [ "$TODO_LEFT" = 1 ]; then',
+    "  S=\"\"",
+    `  for f in $(grep -rlE "default_status:[[:space:]]*[\\"']?RUNNING" ${defsDir} 2>/dev/null); do`,
+    `    sed -i.bak -E "s/(default_status:[[:space:]]*)[\\"']?RUNNING[\\"']?/\\1STOPPED/" "$f" && rm -f "$f.bak"`,
+    '    S="$S- \\`$(basename "$(dirname "$f")")\\` ($f)\\n"',
+    "  done",
+    '  if [ -n "$S" ]; then',
+    "    {",
+    "      echo",
+    '      echo "## Then turn these on"',
+    "      echo",
+    '      echo "They were deployed STOPPED because the values above were missing. Once those are set, turn each one on in"',
+    "      echo \"Dagster+ (Automation, then the toggle next to its name), or set default_status: RUNNING in its file and redeploy.\"",
+    "      echo",
+    '      printf "%b" "$S"',
+    '    } >> "$TODO_FILE"',
+    '    echo "Schedules and sensors deploy STOPPED until SETUP_TODO.md is done:"',
+    '    printf "%b" "$S" | sed "s/^/   /"',
+    "  fi",
+    "fi",
+    "",
+  ];
+}
