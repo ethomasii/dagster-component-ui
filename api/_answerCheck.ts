@@ -158,6 +158,15 @@ export async function checkAnswer(
   const resourceRefs: { name: string; key: string }[] = [];
   const checkNames = new Map<string, string>(); // "asset::check" -> component
   const said = JSON.stringify(answer.assumptions ?? "");
+  // An assumption that names a missing piece excuses it (it exists in the user's project), except when it says the
+  // piece is hand-written or left for the user to write: the generated project then can't load.
+  const exists = (name: string) => {
+    const hits = (answer.assumptions ?? []).filter((a) => typeof a === "string" && a.includes(name));
+    return hits.length > 0 && !hits.some((a) => /hand-?written|you (write|implement|add)|write (it|them|this)? ?yourself|custom asset|to scaffold|not a registry component/i.test(a));
+  };
+  const jobsDefined = new Set<string>();
+  const multiAsset = new Set<string>(); // asset_name of components that emit <asset_name>_<step> assets
+  const jobRefs: { name: string; key: string }[] = [];
 
   for (const rec of answer.recommendations ?? []) {
     const snippet = rec.defs_snippet ?? "";
@@ -232,13 +241,44 @@ export async function checkAnswer(
       }
       // Code the answer doesn't ship: a module outside the registry package can't be imported.
       walk(attrs, (k, v) => {
-        if (!/(^|_)module$/.test(k)) return;
+        if (!/(^|_)module$/.test(k) && k !== "callable_path") return;
         for (const mod of strings(v)) {
-          if (!mod.startsWith("dagster_community_components") && !said.includes(mod.split(".")[0])) {
-            problems.push(`${name}: ${k}: ${mod} points at Python code that doesn't exist in a fresh project. Use a registry component for that step, or say in assumptions that the user writes ${mod}.`);
+          if (!mod.startsWith("dagster_community_components") && !said.includes(mod.split(/[.:]/)[0])) {
+            problems.push(`${name}: ${k}: ${mod} points at Python code that doesn't exist in a fresh project. Use a registry ` +
+              `component for that step, or python_asset with the code inline in its \`code\` field; or say in assumptions that ` +
+              `the user writes ${mod}.`);
           }
         }
       });
+      // Dagster tag values allow only letters, digits, '_', '-', '.' (63 chars); a model id like anthropic/x fails at load.
+      for (const tk of Object.keys(attrs).filter((k) => /(^|_)tags$/.test(k))) {
+        const tags = attrs[tk];
+        if (!tags || typeof tags !== "object" || Array.isArray(tags)) continue;
+        for (const [tkey, tval] of Object.entries(tags as Record<string, unknown>)) {
+          if (typeof tval === "string" && !tval.includes("{{") && !/^[A-Za-z0-9_.-]{0,63}$/.test(tval)) {
+            problems.push(`${name}: ${tk}.${tkey}: "${tval}" isn't a valid Dagster tag value (letters, digits, _ - . only, up to 63 characters). Drop the tag or use e.g. "${tval.replace(/[^A-Za-z0-9_.-]+/g, "_").slice(0, 63)}".`);
+          }
+        }
+      }
+      if (attrs.partition_type && attrs.partition_dimensions) {
+        problems.push(`${name}: set partition_type (one axis) or partition_dimensions (several axes), not both.`);
+      }
+      if (/AutomationConditionApplicator/.test(typeTail(doc.type))) {
+        problems.push(`${name}: automation_condition_applicator does nothing from YAML alone (it needs Python that applies it to the Definitions), so the project fails to load. Use each component's automation_condition field, or a schedule/sensor component.`);
+      }
+      // Jobs: a *Job* component defines job_name; other components (sensors, schedules) reference one.
+      const isJob = /Job/.test(typeTail(doc.type));
+      for (const jk of ["job_name", "existing_job_name", "target_job_name"]) {
+        for (const j of strings(attrs[jk])) (isJob && jk === "job_name" ? jobsDefined.add(j) : jobRefs.push({ name, key: j }));
+      }
+      // Jobs and schedules resolve their asset selection at load time; sensors only watch, so they're left out.
+      const selKeys = /Job|Schedule/.test(typeTail(doc.type)) ? ["asset_keys", "gated_asset_keys", "asset_selection"] : ["gated_asset_keys"];
+      for (const jk of selKeys) {
+        for (const r of strings(attrs[jk])) if (/^[A-Za-z0-9_/]+$/.test(r)) assetRefs.push({ name, key: r });
+      }
+      if (attrs.inputs && typeof attrs.inputs === "object" && !Array.isArray(attrs.inputs)) {
+        for (const r of Object.values(attrs.inputs as Record<string, unknown>)) for (const k of strings(r)) assetRefs.push({ name, key: k });
+      }
       const steps = Array.isArray(attrs.steps) ? (attrs.steps as Record<string, unknown>[]) : [];
       const partitioned = /partition/i.test(JSON.stringify(attrs));
       for (const st of steps) {
@@ -258,6 +298,10 @@ export async function checkAnswer(
         else if (asset) checkNames.set(k, name);
       }
       for (const n of strings(attrs.asset_name)) produced.add(n);
+      if (/Pipeline|Builder/.test(typeTail(doc.type))) for (const n of strings(attrs.asset_name)) multiAsset.add(n);
+      if (/^Checkpoint(Component)?$/.test(typeTail(doc.type)) && !strings(attrs.gated_asset_keys).length && !strings(attrs.gated_asset_key).length) {
+        problems.push(`${name}: checkpoint needs at least one asset in gated_asset_keys (the agent asset(s) whose artifacts it gates); without one the project fails to load.`);
+      }
       const isCheck = /Check|Sensor/.test(typeTail(doc.type));
       if (!isCheck) for (const n of strings(attrs.asset_key)) produced.add(n);
       const prefixes = strings(attrs.asset_name_prefix);
@@ -274,10 +318,15 @@ export async function checkAnswer(
   const norm = (k: string) => k.replace(/^\/+|\/+$/g, "");
   for (const r of assetRefs) {
     const key = norm(r.key);
-    if (!key || produced.has(key) || said.includes(key)) continue;
-    problems.push(`${r.name} reads asset "${key}", but no recommended component creates it. Add the component that ` +
-      `produces it (more than 5 components is fine when the pipeline needs them), or, if it already exists in the user's ` +
-      `project, say so in assumptions.`);
+    // Multi-asset components name their assets <asset_name>_<step> (context_engineering_pipeline's docs_kb_chunks).
+    if (!key || produced.has(key) || [...multiAsset].some((p) => key.startsWith(`${p}_`)) || exists(key)) continue;
+    problems.push(`${r.name} reads asset "${key}", but no recommended component creates it, so the project won't load. Add the ` +
+      `component that produces it (more than 5 components is fine when the pipeline needs them); for custom logic use ` +
+      `python_asset with the code inline. Only if it already exists in the user's project, say so in assumptions.`);
+  }
+  for (const r of jobRefs) {
+    if (jobsDefined.has(r.key) || exists(r.key)) continue;
+    problems.push(`${r.name} targets job "${r.key}", but no recommended component defines it (add an asset_job with that job_name), so the project won't load.`);
   }
   for (const r of resourceRefs) {
     if (resources.has(r.key) || said.includes(r.key)) continue;
