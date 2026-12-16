@@ -1014,6 +1014,33 @@ type ToolInput = {
   };
 };
 
+/**
+ * The model sometimes writes the rest of a tool call into one string field as text, e.g. a summary
+ * ending in `</summary>\n<parameter name="recommendations">[...]`. Split such a field back into its
+ * fields (JSON values parsed) so the answer keeps its components instead of losing them.
+ */
+export function recoverLeakedParams(input: Record<string, unknown>): Record<string, unknown> {
+  if (!input || typeof input !== "object") return input;
+  const out: Record<string, unknown> = { ...input };
+  for (const [key, val] of Object.entries(input)) {
+    if (typeof val !== "string" || !val.includes('<parameter name="')) continue;
+    const first = val.indexOf('<parameter name="');
+    out[key] = val.slice(0, first).replace(new RegExp(`\\s*</${key}>\\s*$`), "").replace(/\s*<\/parameter>\s*$/, "").trimEnd();
+    const re = /<parameter name="([a-z_]+)">([\s\S]*?)(?=<\/parameter>|<parameter name="|$)/g;
+    for (let m; (m = re.exec(val.slice(first))); ) {
+      const [, name, rawText] = m;
+      const raw = rawText.trim();
+      if (!name || (out[name] !== undefined && !(Array.isArray(out[name]) && (out[name] as unknown[]).length === 0))) continue;
+      try {
+        out[name] = JSON.parse(raw);
+      } catch {
+        out[name] = raw;
+      }
+    }
+  }
+  return out;
+}
+
 const ANSWER_TOOL = {
   name: "answer",
   // Stream the input as it's written (not buffered until the call ends), so the widget can show each
@@ -1598,7 +1625,7 @@ export default async function handler(req: any, res: any) {
         }
         if (fetchKey) fetchedKeys.add(fetchKey);
         if (b.name === ANSWER_TOOL.name) {
-          finalAnswer = b.input as ToolInput;
+          finalAnswer = recoverLeakedParams(b.input as Record<string, unknown>) as ToolInput;
           answerToolId = b.id;
           // No tool_result needed — this is the terminal call.
         } else if (b.name === FETCH_SCHEMA_TOOL.name) {
