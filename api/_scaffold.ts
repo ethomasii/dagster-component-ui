@@ -1,0 +1,122 @@
+/**
+ * Builds a ready-to-run scaffold script from an agent answer: it creates the project, installs the
+ * registry package plus every recommended component's pip dependencies (from the manifest), writes
+ * each defs_snippet verbatim to its own defs.yaml, asks for each env var the YAML names (saved to
+ * .env; secrets read hidden), and runs `dg check defs`.
+ *
+ * Deterministic on purpose: the model doesn't spend output tokens on it, and the script always
+ * matches the YAML the answer shows.
+ */
+
+export type ScaffoldRec = { component_name: string; component_id?: string; defs_snippet: string };
+export type ScaffoldManifestEntry = { id?: string; component_type?: string; dependencies?: { pip?: string[] } };
+
+const SECRET = /(KEY|TOKEN|SECRET|PASSWORD|PASSWD|PRIVATE|CREDENTIAL|DSN|_URL|_URI|CONNECTION)/;
+
+/** Env var names a snippet reads: values of *_env / *_env_var(s) keys and {{ env.X }} / env("X") templates. */
+export function envVarsIn(yaml: string): string[] {
+  const names = new Set<string>();
+  for (const m of yaml.matchAll(/^\s*-?\s*[A-Za-z0-9_]*env(?:_var)?s?\s*:\s*["']?([A-Z][A-Z0-9_]{2,})["']?\s*$/gm)) names.add(m[1]);
+  for (const m of yaml.matchAll(/^\s*-\s*["']?([A-Z][A-Z0-9_]{2,})["']?\s*$/gm)) {
+    // list items under an *_env_vars: key
+    const before = yaml.slice(0, m.index ?? 0).split("\n").reverse().find((l) => /:\s*$/.test(l));
+    if (before && /env_vars?\s*:\s*$/.test(before)) names.add(m[1]);
+  }
+  for (const m of yaml.matchAll(/env(?:\.|\(\s*["'])([A-Z][A-Z0-9_]{2,})/g)) names.add(m[1]);
+  return [...names];
+}
+
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "component";
+
+export function buildScaffold(opts: {
+  projectName: string;
+  intent: string;
+  summary?: string;
+  recommendations: ScaffoldRec[];
+  assumptions?: string[];
+  manifest: ScaffoldManifestEntry[];
+}): string {
+  const byId = new Map(opts.manifest.filter((c) => c.id).map((c) => [c.id as string, c]));
+  const byType = new Map(opts.manifest.filter((c) => c.component_type).map((c) => [c.component_type as string, c]));
+  const recs = opts.recommendations.filter((r) => /\btype:\s*\S/.test(r.defs_snippet || ""));
+
+  const deps = new Set<string>();
+  const envs = new Map<string, string>(); // name -> first component that reads it
+  const dirs = new Map<string, number>();
+  const files: { dir: string; yaml: string }[] = [];
+  for (const r of recs) {
+    const types = [...r.defs_snippet.matchAll(/\btype:\s*["']?([\w.]+)/g)].map((m) => m[1]);
+    const entries = [byId.get(r.component_id || ""), ...types.map((t) => byType.get(t))].filter(Boolean) as ScaffoldManifestEntry[];
+    for (const e of entries) for (const d of e.dependencies?.pip ?? []) if (!/^dagster(\b|[<>=~!])/.test(d)) deps.add(d);
+    for (const n of envVarsIn(r.defs_snippet)) if (!envs.has(n)) envs.set(n, r.component_name);
+    let dir = slug(r.component_id || r.component_name);
+    const seen = dirs.get(dir) ?? 0;
+    dirs.set(dir, seen + 1);
+    if (seen) dir = `${dir}_${seen + 1}`;
+    files.push({ dir, yaml: r.defs_snippet.trim() });
+  }
+
+  const STOP = new Set("a an the and or of to for in on at by with from into every each our my we i build create make set up setup dagster pipeline pipelines that which when new please using use add".split(" "));
+  const words = opts.projectName.toLowerCase().match(/[a-z0-9]+/g)?.filter((w) => !STOP.has(w) && w.length > 1) ?? [];
+  const project = slug(words.slice(0, 3).join("_")).slice(0, 40) || "my_project";
+  const comment = (text: string) =>
+    text
+      .split("\n")
+      .flatMap((l) => (l.match(/.{1,96}(\s|$)|\S+/g) ?? [""]).map((x) => `# ${x.trimEnd()}`.trimEnd()))
+      .join("\n");
+  const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
+
+  const out: string[] = [];
+  out.push("#!/usr/bin/env bash");
+  out.push(comment(`Scaffold built by the DCC agent (dagster-component-ui.vercel.app/dcc-agent) from this request:`));
+  out.push(comment(opts.intent.trim().slice(0, 1200)));
+  if (opts.summary) out.push("#", comment(opts.summary));
+  if (opts.assumptions?.length) {
+    out.push("#", "# Before the first run, check these assumptions:");
+    for (const a of opts.assumptions) out.push(comment(`- ${a}`));
+  }
+  out.push(
+    "#",
+    "# Usage: bash this_script.sh [project_dir]",
+    "#   DCC_NO_PROMPT=1      don't ask for env vars (set them in .env later)",
+    "#   DCC_PACKAGE=<spec>   install dagster-community-components from <spec> (a version pin, git URL or wheel)",
+    "set -euo pipefail",
+    "",
+    `PROJECT="\${1:-${project}}"`,
+    `fail() { echo "✗ $*" >&2; exit 1; }`,
+    `command -v uv >/dev/null 2>&1 || fail "uv is required: https://docs.astral.sh/uv/getting-started/installation/"`,
+    `[ -e "$PROJECT" ] && fail "$PROJECT already exists; pass another directory name"`,
+    `case "$PROJECT" in [a-zA-Z]*) ;; *) fail "the project name must start with a letter: $PROJECT" ;; esac`,
+    "",
+    `uvx create-dagster@latest project "$PROJECT" --uv-sync`,
+    `cd "$PROJECT"`,
+    `uv add "\${DCC_PACKAGE:-dagster-community-components}"${[...deps].sort().map((d) => ` ${q(d)}`).join("")}`,
+    `DEFS=$(ls -d src/*/defs | head -1)`,
+    "",
+  );
+  for (const f of files) {
+    out.push(`mkdir -p "$DEFS/${f.dir}"`, `cat > "$DEFS/${f.dir}/defs.yaml" <<'DCC_YAML'`, f.yaml, "DCC_YAML", "");
+  }
+  if (envs.size) {
+    out.push(
+      "# Env vars the YAML reads. Each one not already set in your shell or .env is asked for once and",
+      "# saved to .env (keep .env out of git). In Dagster+, set them under Deployment -> Environment variables.",
+      "touch .env",
+      `ask() {`,
+      `  local name=$1 what=$2 secret=$3 v=""`,
+      `  if [ -n "\${!name:-}" ] || grep -q "^$name=" .env; then return; fi`,
+      `  if [ -n "\${DCC_NO_PROMPT:-}" ] || [ ! -r /dev/tty ]; then echo "  - set $name in .env ($what)"; return; fi`,
+      `  if [ "$secret" = 1 ]; then read -rsp "$name ($what, input hidden, Enter to skip): " v </dev/tty; echo; else read -rp "$name ($what, Enter to skip): " v </dev/tty; fi`,
+      `  [ -n "$v" ] && printf '%s=%s\\n' "$name" "$v" >> .env || true`,
+      `}`,
+    );
+    for (const [n, comp] of envs) out.push(`ask ${n} ${q(`used by ${comp}`)} ${SECRET.test(n) ? 1 : 0}`);
+    out.push("");
+  }
+  out.push(
+    `uv run dg check defs`,
+    `echo "✓ $PROJECT is ready. Start it with: cd $PROJECT && uv run dg dev"`,
+    "",
+  );
+  return out.join("\n");
+}
