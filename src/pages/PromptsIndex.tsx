@@ -245,27 +245,29 @@ function PromptCard({ p }: { p: DccPrompt }) {
         </button>
       ) : null}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: "auto", paddingTop: 4, alignItems: "center" }}>
+        {p.answer ? null : (
         <button
-          type="button"
-          onClick={() => requestOpenDccWidget(p.prompt)}
-          title="Open the DCC agent on this page and send this prompt"
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 6,
-            padding: "6px 10px",
-            borderRadius: 8,
-            border: "1px solid rgba(124, 58, 237, 0.5)",
-            background: "rgba(124, 58, 237, 0.15)",
-            color: "var(--text)",
-            fontSize: 12,
-            fontWeight: 600,
-            cursor: "pointer",
-          }}
-        >
-          <Sparkles size={14} aria-hidden />
-          Ask the DCC agent
-        </button>
+            type="button"
+            onClick={() => requestOpenDccWidget(p.prompt)}
+            title="Open the DCC agent on this page and send this prompt"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "6px 10px",
+              borderRadius: 8,
+              border: "1px solid rgba(124, 58, 237, 0.5)",
+              background: "rgba(124, 58, 237, 0.15)",
+              color: "var(--text)",
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
+          >
+            <Sparkles size={14} aria-hidden />
+            Ask the DCC agent
+          </button>
+        )}
         <CopyButton text={claudeCodeText(p)} label="Copy for Claude Code" />
         {p.example ? (
           <Link

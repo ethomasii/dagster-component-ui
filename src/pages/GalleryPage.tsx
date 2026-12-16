@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, ExternalLink, Lock, Sparkles } from "lucide-react";
+import { ArrowRight, ExternalLink, Lock } from "lucide-react";
 import { PageEyebrow } from "../components/PageEyebrow";
 import { PageHeroBand } from "../components/PageHeroBand";
 import { DCC_PROMPTS } from "../data/dccPrompts";
@@ -70,7 +70,7 @@ export function GalleryPage() {
           <p style={{ fontSize: 15, color: "rgba(255,255,255,0.85)", margin: 0, lineHeight: 1.55, maxWidth: 820 }}>
             Sites, dashboards, workbooks and chat, each described in a sentence, built from components by
             the DCC agent or Claude Code, and kept up to date by Dagster on a schedule. Open the real thing,
-            see the agent's answer, or ask for it yourself. More requests are in the{" "}
+            or see the agent's answer. More requests are in the{" "}
             <Link to="/prompts" style={{ color: "#67e8f9" }}>prompt library</Link>.
           </p>
         </div>
@@ -97,11 +97,6 @@ export function GalleryPage() {
                     <a href={p.answer} target="_blank" rel="noreferrer" style={linkStyle}>
                       Agent&apos;s answer <ArrowRight size={13} aria-hidden />
                     </a>
-                  ) : null}
-                  {p ? (
-                    <Link to={`/dcc-agent?q=${encodeURIComponent(p.prompt)}`} style={linkStyle}>
-                      <Sparkles size={13} aria-hidden /> Ask it yourself
-                    </Link>
                   ) : null}
                 </div>
               </article>
