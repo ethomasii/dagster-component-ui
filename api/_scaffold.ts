@@ -47,7 +47,7 @@ export function buildScaffold(opts: {
   for (const r of recs) {
     const types = [...r.defs_snippet.matchAll(/\btype:\s*["']?([\w.]+)/g)].map((m) => m[1]);
     const entries = [byId.get(r.component_id || ""), ...types.map((t) => byType.get(t))].filter(Boolean) as ScaffoldManifestEntry[];
-    for (const e of entries) for (const d of e.dependencies?.pip ?? []) if (!/^dagster(\b|[<>=~!])/.test(d)) deps.add(d);
+    for (const e of entries) for (const d of e.dependencies?.pip ?? []) if (!/^dagster\s*([<>=~!]|$)/.test(d)) deps.add(d); // skip dagster itself, keep dagster-dbt etc.
     for (const n of envVarsIn(r.defs_snippet)) if (!envs.has(n)) envs.set(n, r.component_name);
     let dir = slug(r.component_id || r.component_name);
     const seen = dirs.get(dir) ?? 0;
