@@ -224,11 +224,21 @@ export async function checkAnswer(
     }
 
     let schemaAttrs: Record<string, SchemaAttr> | null = null;
+    let componentType: string | null = null;
     try {
-      const s = (await loadSchema(name)) as { attributes?: Record<string, SchemaAttr> } | null;
+      const s = (await loadSchema(name)) as { attributes?: Record<string, SchemaAttr>; component_type?: unknown } | null;
       schemaAttrs = s && typeof s === "object" && s.attributes && typeof s.attributes === "object" ? s.attributes : null;
+      componentType = s && typeof s.component_type === "string" ? s.component_type : null;
     } catch {
       schemaAttrs = null;
+    }
+    // A guessed class name (EnhancedDataQualityChecksComponent for EnhancedDataQualityChecks, wrong casing) fails to load.
+    if (componentType) {
+      const want = typeTail(componentType);
+      const norm = (t: string) => t.toLowerCase().replace(/component$/, "");
+      const near = parsed.map((d) => typeTail(d.type)).find((t) => t && t !== want && norm(t) === norm(want));
+      if (near && !parsed.some((d) => typeTail(d.type) === want))
+        problems.push(`${name}: type: ${near} doesn't exist; use type: ${componentType} (copy it from the schema's component_type).`);
     }
     // The recommended component's class: the first document's type.
     const ownType = typeTail(parsed[0]?.type);
@@ -257,6 +267,14 @@ export async function checkAnswer(
           problems.push(`${name}: \`dg check defs\` would reject this YAML: ${e}.`);
         }
       }
+      // Dagster renders string fields with Jinja: {{ / {% / {# in inline code (an f-string building GraphQL) is a
+      // TemplateSyntaxError at load. {% raw %}...{% endraw %} and {{ '{{' }} are the escapes that load.
+      walk(attrs, (k, v) => {
+        if (k !== "code" || typeof v !== "string") return;
+        const bare = v.replace(/\{%-?\s*raw\s*-?%\}[\s\S]*?\{%-?\s*endraw\s*-?%\}/g, "").replace(/\{\{\s*(['"])[{}%#]+\1\s*\}\}/g, "");
+        if (/\{\{|\{%|\{#/.test(bare))
+          problems.push(`${name}: code: contains {{, {% or {#, which Dagster's Jinja rendering rejects at load. Wrap the code in {% raw %} ... {% endraw %}, or write each literal {{ as {{ '{{' }}.`);
+      });
       // Code the answer doesn't ship: a module outside the registry package can't be imported.
       walk(attrs, (k, v) => {
         if (!/(^|_)module$/.test(k) && k !== "callable_path") return;

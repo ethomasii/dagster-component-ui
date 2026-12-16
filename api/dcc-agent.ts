@@ -356,6 +356,20 @@ const PLAYBOOKS: Playbook[] = [
     boost_components: ["html_dashboard", "static_site_publish", "agentic_pipeline", "cron_schedule"],
   },
   {
+    name: "monitoring-and-review-sites",
+    match: /monitor(ing)? (site|page|dashboard|ui)|ingestion (health|monitor|status)|fivetran[- ]style|(asset )?check (results|status|monitor)|data quality (site|page|dashboard)|review (site|queue|page|ui)|approval (site|page|queue)|human[- ]in[- ]the[- ]loop|\bhitl\b/i,
+    hint:
+      "Monitoring and review sites (stopgaps until Dagster+ has these pages): ingestion_monitor_site (ingestion health, Run now, New pipeline PRs) and asset_check_monitor_site (check results; selection with groups / name_patterns / exclude_checks), each -> static_site_publish target: vercel (they read live through Vercel functions, so not GitHub Pages or S3); for company sign-in use vercel_signin (allowed_email_domains) with vercel_protection: off. Neither writes an AI summary: if asked, add an llm or agentic_pipeline step and show it on static_site site_type: summary. A human review queue is static_site site_type: hitl (one site) + hitl_site_gate, one gate instance per approval folder (approval_dir), each paired with human_approval_gate on the same approval_dir and upstream_asset_key; both share a Postgres URL (db_url_env_var). A live site queries when it opens, so 'refresh hourly' needs no schedule; only static builds need cron_schedule.",
+    boost_components: ["Ingestion Monitor Site", "Asset Check Monitor Site", "HITL Site Gate", "Human Approval Gate", "Static Site", "Static Site Publish"],
+  },
+  {
+    name: "data-quality-checks",
+    match: /data quality|referential integrity|(volume|row[- ]count) (anomal|check)|anomaly (check|detection)|null checks?|uniqueness checks?/i,
+    hint:
+      "Data quality checks (referential integrity, volume / row-count anomalies, nulls, uniqueness, freshness) on a warehouse table: enhanced_data_quality_checks covers most of them in one component (its class is EnhancedDataQualityChecks, no Component suffix); sql_check runs a custom SQL assertion.",
+    boost_components: ["Enhanced Data Quality Checks", "SQL Check"],
+  },
+  {
     name: "dagster-run-history",
     match: /run history|dagster\+? runs?\b|job runs|(failed|failing) runs|run (failures|durations|stats|metrics)|runs? (dashboard|report)/i,
     hint:
@@ -712,7 +726,7 @@ You will receive the FULL candidate catalog (each line: name, category, vendor, 
 
 1. **Match every stage of the intent.** If the intent spans multiple stages, cover each one — unless a single component with the right config field can collapse multiple stages (see rule 4).
 2. **Prefer native single-vendor components over generic multiplexers** when the intent names a vendor.
-3. **Fetch schemas before writing YAML.** Every recommendation's defs.yaml must use fields that actually exist in the component's schema. Fetch first, write second.
+3. **Fetch schemas before writing YAML.** Every recommendation's defs.yaml must use fields that actually exist in the component's schema. Fetch first, write second. Copy \`type:\` from the fetched schema's \`component_type\` exactly: some classes lack the \`Component\` suffix (\`dagster_community_components.EnhancedDataQualityChecks\`).
 4. **Look for collapse opportunities.** Many ingestion components have a \`destination\` (or similar) config field that lets one component do the ingest+sink in one asset. Fetch schemas and check. When a collapse is possible, ALSO mention the multi-component alternative in \`assumptions\` (e.g. "the two-step DataFrame → sink pattern is more useful if you want pre-write validation").
 5. **Smallest set that solves the intent.** Most asks need 1-5 components. A whole system (several sources, each with its own knowledge base, plus search, an eval, a chat site and a bot) may need up to 15: recommend every component the plan uses, never a plan that names components it leaves out. Never drop something the user chose in a clarifying answer (their ticket system, doc source, channel, backend) to make room, and never route around it ("tickets reach the bot through Slack" when they picked Jira). If the plan still doesn't fit, cut optional extras first (eval, schedule, receipts) and name each one you cut in \`assumptions\`. One recommendation per component, even when its defs_snippet configures several instances (one context_engineering_pipeline block per source).
 6. **Do NOT invent component names.** Only pick from the candidate catalog.
@@ -727,6 +741,7 @@ You will receive the FULL candidate catalog (each line: name, category, vendor, 
 15. **Videos from several clips:** generate clips with \`veo_video_generation\` (\`video_model: gemini-omni-1.2-flash\` works with a plain Gemini API key; Veo models need Vertex/Veo access) and narration with \`litellm_text_to_speech\`. Join them with \`video_compose\` (\`upstream_asset_key\` = the clips, \`audio_asset_key\` = the narration, \`caption_column\`). Publish with \`static_site_publish\`.
 16. **LLM model ids: use current ones.** Retired ids return 404 at run time. Anthropic: \`claude-sonnet-5-5\` (default), \`claude-opus-5-5\`, \`claude-haiku-5-5\` (with LiteLLM components prefix \`anthropic/\`). OpenAI: \`gpt-4o-mini\` / \`gpt-4o\`. Never older Claude ids such as \`claude-sonnet-4-5\` or \`claude-3-*\`.
 17. **post_processing values are template strings.** Set automation and freshness on a component's assets with \`post_processing: {assets: [{target: "*", attributes: {...}}]}\`: always \`target: "*"\` (a \`key:...\` selection fails to load when the asset has upstreams). \`automation_condition: "{{ dg.AutomationCondition.eager() }}"\` (also \`.on_cron('0 6 * * *')\`, \`.on_missing()\`); combine with \`.__and__(...)\`, never \`&\`, which the template parser rejects: \`"{{ dg.AutomationCondition.eager().__and__(dg.AutomationCondition.all_deps_blocking_checks_passed()) }}"\`. \`freshness_policy: "{{ dg.FreshnessPolicy.cron(deadline_cron='0 8 * * *', lower_bound_delta=datetime.timedelta(hours=24), timezone='UTC') }}"\`, never a mapping. Never the bare \`automation_condition.*\` shortcut, and never an __ASK_ token inside {{ }} (default the timezone to UTC or the user's zone).
+18. **String fields are Jinja templates.** Dagster renders every string field, including python_asset \`code:\`, so \`{{\`, \`{%\` or \`{#\` in it (an f-string building GraphQL, a nested dict literal) fails to load with a TemplateSyntaxError. Wrap such code in \`{% raw %}\` ... \`{% endraw %}\`, or write each literal \`{{\` as \`{{ '{{' }}\`. A single \`{\` is fine.
 
 If include_shell_script is set, the server writes the scaffold script itself from your defs_snippets: it creates the project, installs the registry package and every component's pip dependencies, writes each snippet verbatim to its own defs.yaml, asks for each env var the YAML names, and runs \`dg check defs\`. So every snippet must be complete and paste-ready (no "fill this in later" fields), and leave \`shell_script\` empty unless the user asks to deploy.
 
