@@ -278,7 +278,7 @@ export const DCC_PROMPTS: DccPrompt[] = [
     "title": "KPI pack that blocks until all numbers pass",
     "tier": 6,
     "prompt": "Build a monthly board KPI pack asset with 12 KPIs, each answered by the agent as its own checkpoint artifact. The board_pack asset depends on all 12 accepted artifacts and must not materialize until every one passes. Show in the Dagster UI which KPIs are accepted, rejected or pending for the current month. Re-running a single KPI should not re-run the other 11.",
-    "example": null
+    "example": "dcc_kpi_pack_blocking"
   },
   {
     "n": 39,
