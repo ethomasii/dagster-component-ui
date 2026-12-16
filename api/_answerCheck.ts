@@ -205,6 +205,17 @@ export async function checkAnswer(
     // PyYAML (YAML 1.1), which Dagster uses, reads these bare keys as booleans: `on:` becomes `True:`.
     const boolKey = snippet.match(/^\s*-?\s*(on|off|yes|no|y|n|true|false)\s*:/im);
     if (boolKey) problems.push(`${name}: the key ${boolKey[1]}: is read as a boolean by Dagster's YAML loader (YAML 1.1). Quote it: '${boolKey[1]}':`);
+    // post_processing templates, found by running the agent's answers through `dg check defs`.
+    if (/\{\{[^}]*\bautomation_condition\.[a-z_]+\(/.test(snippet))
+      problems.push(`${name}: write automation conditions as {{ dg.AutomationCondition.eager() }} (dg.AutomationCondition.on_cron('0 6 * * *'), .on_missing(), ...). The bare automation_condition.* shortcut is deprecated and lacks most conditions (on_missing fails to load).`);
+    if (/\{\{[^}]*\s&\s[^}]*\}\}/.test(snippet))
+      problems.push(`${name}: Dagster's YAML templates can't parse & inside {{ }}. Combine conditions with .__and__(...), e.g. {{ dg.AutomationCondition.eager().__and__(dg.AutomationCondition.all_deps_blocking_checks_passed()) }}.`);
+    if (/^\s*freshness_policy:\s*\n\s+\w+:/m.test(snippet))
+      problems.push(`${name}: freshness_policy under post_processing is a template string, not a mapping: freshness_policy: "{{ dg.FreshnessPolicy.cron(deadline_cron='0 8 * * *', lower_bound_delta=datetime.timedelta(hours=24), timezone='UTC') }}" (or dg.FreshnessPolicy.time_window(fail_window=datetime.timedelta(hours=6))).`);
+    if (/^\s*-?\s*target:\s*["']?key:/m.test(snippet) && /post_processing:/.test(snippet))
+      problems.push(`${name}: in post_processing use target: "*" (this component's own assets). A target: "key:..." selection is resolved without the rest of the project and fails to load when the asset reads an upstream asset.`);
+    if (/\{\{[^}]*__ASK_[A-Z0-9_]+__[^}]*\}\}/.test(snippet))
+      problems.push(`${name}: don't put an __ASK_ token inside a {{ }} template; use a sensible default there (timezone 'UTC', or the zone the user named) and mention it in assumptions.`);
     const m = snippet.match(PLACEHOLDER);
     if (m) problems.push(`${name}: replace the placeholder "${m[0]}" with a real value (or a sensible default).`);
     for (const tok of new Set(snippet.match(ASK_TOKEN) ?? [])) {
