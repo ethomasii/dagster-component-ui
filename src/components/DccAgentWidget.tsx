@@ -995,6 +995,8 @@ function AnswerBlock({
         </section>
       )}
 
+      {!clarifying && <FillInBanner answer={answer} />}
+
       {!clarifying && answer.assumptions?.length > 0 && (
         <section className="dcc-fade-in">
           <div style={sectionTitleStyle}>Assumptions</div>
@@ -1659,3 +1661,42 @@ const starterChipStyle: React.CSSProperties = {
   textAlign: "left",
   lineHeight: 1.4,
 };
+
+/** Values only the user knows are written as `__ASK_<NAME>__` tokens. They pass `dg check defs`, so say loudly
+ *  that the project can't run until they are filled (the setup script asks for each one). */
+function FillInBanner({ answer }: { answer: { recommendations?: { defs_snippet?: string }[] | null } }) {
+  const tokens = [
+    ...new Set((answer.recommendations ?? []).flatMap((r) => (r.defs_snippet ?? "").match(/__ASK_[A-Z0-9_]+__/g) ?? [])),
+  ].sort();
+  if (!tokens.length) return null;
+  return (
+    <section
+      className="dcc-fade-in"
+      role="alert"
+      style={{
+        border: "1px solid #d97706",
+        background: "rgba(217, 119, 6, 0.08)",
+        borderRadius: 8,
+        padding: "10px 12px",
+        fontSize: 12,
+        lineHeight: 1.55,
+      }}
+    >
+      <div style={{ fontWeight: 600, marginBottom: 4 }}>
+        {tokens.length === 1 ? "1 value" : `${tokens.length} values`} to fill in before this can run
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "4px 0 6px" }}>
+        {tokens.map((t) => (
+          <code key={t} className="mono" style={{ fontSize: 11 }}>
+            {t}
+          </code>
+        ))}
+      </div>
+      <div style={{ color: "var(--text-dim)" }}>
+        The setup script asks for each one (or reads <code className="mono">ASK_&lt;NAME&gt;</code> from your shell) and
+        lists any you skip. dg check defs passes with them, but runs fail until they're replaced. What each one is: see
+        Assumptions.
+      </div>
+    </section>
+  );
+}

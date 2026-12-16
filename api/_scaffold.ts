@@ -120,6 +120,15 @@ export function buildScaffold(opts: {
     files.push({ dir, yaml: r.defs_snippet.trim() });
   }
 
+  // `__ASK_<NAME>__` marks a value only the user knows (see the agent's "Values the user doesn't know yet").
+  const asks = [...new Set(files.flatMap((f) => f.yaml.match(/__ASK_[A-Z0-9_]+__/g) ?? []))].sort();
+  const askNote = (tok: string) => {
+    const bullet = (opts.assumptions ?? []).find((a) => a.includes(tok)) ?? "";
+    const m = new RegExp(`${tok}\\s*[:=(-]?\\s*([^;,]+)`).exec(bullet);
+    const human = tok.slice(6, -2).toLowerCase().replace(/_/g, " ");
+    return (m?.[1] ?? human).replace(/[)\s.]+$/, "").slice(0, 120) || human;
+  };
+
   const dbt = dbtNeeds(files.map((f) => f.yaml), deps);
   if (dbt.adapter) deps.add(dbt.adapter);
   const adapterKey = dbt.adapter ?? [...deps].find((d) => DBT_PROFILES[d]) ?? "dbt-duckdb";
@@ -142,6 +151,11 @@ export function buildScaffold(opts: {
   if (opts.assumptions?.length) {
     out.push("#", "# Before the first run, check these assumptions:");
     for (const a of opts.assumptions) out.push(comment(`- ${a}`));
+  }
+  if (asks.length) {
+    out.push("#", "# !!! Values you still need to provide (the script asks for each; Enter leaves it unfilled):");
+    for (const t of asks) out.push(comment(`!!!   ${t}: ${askNote(t)}`));
+    out.push("#   Or set them first, e.g. ASK_SLACK_CHANNEL_ID=C0123 bash this_script.sh");
   }
   out.push(
     "#",
@@ -191,6 +205,26 @@ export function buildScaffold(opts: {
   for (const f of files) {
     out.push(`mkdir -p "$DEFS/${f.dir}"`, `cat > "$DEFS/${f.dir}/defs.yaml" <<'DCC_YAML'`, f.yaml, "DCC_YAML", "");
   }
+  if (asks.length) {
+    out.push(
+      "# Values only you know. Each one is asked for once (or read from ASK_<NAME> in your shell) and written",
+      "# into the YAML. Anything you skip stays as __ASK_<NAME>__ and is listed at the end.",
+      `fill() {`,
+      `  local token=$1 what=$2 name=\${1#__} v="" f c`,
+      `  name=\${name%__}`,
+      `  v=\${!name:-}`,
+      `  if [ -z "$v" ] && [ -z "\${DCC_NO_PROMPT:-}" ] && [ -r /dev/tty ]; then read -rp "$what (Enter to fill in later): " v </dev/tty; fi`,
+      `  [ -z "$v" ] && return 0`,
+      `  for f in "$DEFS"/*/defs.yaml; do`,
+      `    grep -q "$token" "$f" || continue`,
+      `    c=$(cat "$f"; printf x); c=\${c%x}`,
+      `    printf '%s' "\${c//"$token"/"$v"}" > "$f"`,
+      `  done`,
+      `}`,
+    );
+    for (const t of asks) out.push(`fill ${t} ${q(askNote(t))}`);
+    out.push("");
+  }
   if (envs.size) {
     out.push(
       "# Env vars the YAML reads. Each one not already set in your shell or .env is asked for once and",
@@ -207,10 +241,22 @@ export function buildScaffold(opts: {
     for (const [n, comp] of envs) out.push(`ask ${n} ${q(`used by ${comp}`)} ${SECRET.test(n) ? 1 : 0}`);
     out.push("");
   }
-  out.push(
-    `uv run dg check defs`,
-    `echo "✓ $PROJECT is ready. Start it with: cd $PROJECT && uv run dg dev"`,
-    "",
-  );
+  out.push(`uv run dg check defs`);
+  if (asks.length) {
+    out.push(
+      `LEFT=$(grep -rn "__ASK_[A-Z0-9_]*__" "$DEFS" || true)`,
+      `if [ -n "$LEFT" ]; then`,
+      `  echo`,
+      `  echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"`,
+      `  echo "!!  NOT READY TO RUN: these values still need filling in"`,
+      `  echo "$LEFT" | sed "s|^|!!    $PROJECT/|"`,
+      `  echo "!!  dg check defs passes with them, but runs will fail until you replace"`,
+      `  echo "!!  each __ASK_<NAME>__ in the files above with the real value."`,
+      `  echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"`,
+      `  exit 0`,
+      `fi`,
+    );
+  }
+  out.push(`echo "✓ $PROJECT is ready. Start it with: cd $PROJECT && uv run dg dev"`, "");
   return out.join("\n");
 }
