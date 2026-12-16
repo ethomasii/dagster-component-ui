@@ -32,8 +32,26 @@ const SHARES_KEY = "dcc-agent-shares-v1";
  *  of a long chat's size. */
 export function snapshotForShare<T extends ShareableItem>(thread: T[]): T[] {
   return thread.map((item, i) =>
-    i === thread.length - 1 ? item : { ...item, answer: { ...item.answer, conversation: undefined } },
+    i === thread.length - 1
+      ? { ...item, answer: { ...item.answer, conversation: stripStaticCatalog(item.answer.conversation) } }
+      : { ...item, answer: { ...item.answer, conversation: undefined } },
   );
+}
+
+/** Must match STATIC_CATALOG_MARKER in api/dcc-agent.ts, which rebuilds the block when a shared chat is continued. */
+export const STATIC_CATALOG_MARKER = "[[DCC_STATIC_CATALOG]]";
+
+/** The first message's first block is the full registry catalog (several hundred KB, the same for every chat).
+ *  Replace it with a marker so a shared chat fits the share size limit. */
+function stripStaticCatalog(conversation: unknown[] | undefined): unknown[] | undefined {
+  if (!Array.isArray(conversation) || conversation.length === 0) return conversation;
+  const first = conversation[0] as { role?: string; content?: unknown };
+  if (first?.role !== "user" || !Array.isArray(first.content) || first.content.length === 0) return conversation;
+  const b0 = first.content[0] as { type?: string; text?: string };
+  if (b0?.type !== "text" || typeof b0.text !== "string" || !b0.text.startsWith("Candidate DCC registry catalog")) {
+    return conversation;
+  }
+  return [{ ...first, content: [{ ...b0, text: STATIC_CATALOG_MARKER }, ...first.content.slice(1)] }, ...conversation.slice(1)];
 }
 
 export async function createShare<T extends ShareableItem>(thread: T[]): Promise<ShareInfo> {
