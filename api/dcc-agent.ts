@@ -1447,7 +1447,7 @@ export default async function handler(req: any, res: any) {
       });
       return stream;
     };
-    const callClaude = (msgs: Anthropic.MessageParam[]) => (claudeCalls += 1, partialRecs = -1, partialSummary = false,
+    const callClaudeOnce = (msgs: Anthropic.MessageParam[], eager: boolean) => (claudeCalls += 1, partialRecs = -1, partialSummary = false,
       streamPartials(anthropic.messages.stream({
         model,
         output_config: { effort },
@@ -1471,10 +1471,23 @@ export default async function handler(req: any, res: any) {
           FETCH_WALKTHROUGH_TOOL as any,
           SEARCH_READMES_TOOL as any,
           FETCH_SKILL_REFERENCE_TOOL as any,
-          ANSWER_TOOL as any,
+          (eager ? ANSWER_TOOL : { ...ANSWER_TOOL, eager_input_streaming: undefined }) as any,
         ],
         messages: msgs,
       })).finalMessage());
+    // With eager input streaming the API doesn't validate the tool input as JSON, so now and then
+    // the model's answer arrives malformed (e.g. `"assumptions":,`) and the SDK throws while
+    // parsing it. Ask again once without eager streaming, where the API validates the input.
+    const callClaude = async (msgs: Anthropic.MessageParam[]) => {
+      try {
+        return await callClaudeOnce(msgs, true);
+      } catch (err) {
+        if (!(err instanceof SyntaxError) && !/valid JSON|Unexpected token|JSON/.test(String((err as Error)?.message))) throw err;
+        console.warn("[dcc-agent] malformed streamed tool input; retrying without eager streaming:", (err as Error).message);
+        emit("progress", { message: "Retrying the answer (it arrived malformed)…" });
+        return await callClaudeOnce(msgs, false);
+      }
+    };
 
     for (let iter = 0; iter < MAX_ITERATIONS; iter++) {
       emit("progress", { message: iter === 0 ? "Asking Claude…" : "Thinking…" });
