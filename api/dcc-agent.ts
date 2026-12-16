@@ -311,7 +311,7 @@ const PLAYBOOKS: Playbook[] = [
     match: /\bdbt\b/i,
     hint:
       "dbt runs are its own component (official dagster-dbt integration). If the user mentions freshness / test failures, add a freshness check and Slack alert.",
-    boost_components: ["Dbt Project Component"],
+    boost_components: ["Enriched dbt Project", "Dbt Command Asset"],
   },
   {
     name: "sql-source-to-warehouse",
@@ -325,14 +325,14 @@ const PLAYBOOKS: Playbook[] = [
     match: /(when|whenever|on).{0,30}(new|dropped|arrives|lands|uploaded).{0,30}(file|s3|gcs|azure|blob)/i,
     hint:
       "Event-driven ingestion of files should use a filesystem/S3 sensor component to trigger a materialization of the downstream ingest asset.",
-    boost_components: ["Filesystem Monitor", "S3 Filesystem Monitor"],
+    boost_components: ["Filesystem Monitor", "S3 Monitor"],
   },
   {
     name: "ml-scoring",
     match: /(score|predict|inference|classifier|model).{0,30}(nightly|daily|hourly|batch)/i,
     hint:
       "For batch ML scoring: pull features (Ingestion component), score with a model asset (see xgboost / sklearn / openai components depending on model type), write predictions back with a DataFrame-to-<warehouse> sink.",
-    boost_components: ["DataFrame to BigQuery", "DataFrame to Snowflake", "DataFrame to Postgres"],
+    boost_components: ["DataFrame to BigQuery", "DataFrame to Snowflake", "DataFrame to Table"],
   },
   {
     name: "hosted-dashboard-page",
@@ -345,7 +345,7 @@ const PLAYBOOKS: Playbook[] = [
     name: "dagster-run-history",
     match: /run history|dagster\+? runs?\b|job runs|(failed|failing) runs|run (failures|durations|stats|metrics)|runs? (dashboard|report)/i,
     hint:
-      "Dagster+ run history: dagster_plus_run_events_ingestion (endpoint https://{org}.dagster.cloud/{deployment}/graphql, user_token_env DAGSTER_PLUS_USER_TOKEN, lookback_minutes: null for full history, max_records). Keep its default query (verified, pages by run ID); don't write your own. It already outputs started_at/ended_at/created_at (UTC datetimes), duration_seconds, is_failure (1/0) plus runId, jobName, status, so feed static_site site_type: dashboard directly, with no pandas/DuckDB prep step. Failure rate = value is_failure, agg avg, format percent. Weekday x hour heatmap = kind heatmap, x started_at, bucket hour_of_day, y started_at, y_bucket weekday (no precomputed columns). Filter on jobName and status. Tables of runs: links {runId: 'https://{org}.dagster.cloud/{deployment}/runs/{runId}'} so each run opens in Dagster+.",
+      "Dagster+ run history: dagster_plus_run_events_ingestion (endpoint_url https://{org}.dagster.cloud/{deployment}/graphql, user_token_env DAGSTER_PLUS_USER_TOKEN, lookback_minutes: null for full history, max_records). Keep its default query (verified, pages by run ID); don't write your own. It already outputs started_at/ended_at/created_at (UTC datetimes), duration_seconds, is_failure (1/0) plus runId, jobName, status, so feed static_site site_type: dashboard directly, with no pandas/DuckDB prep step. Failure rate = value is_failure, agg avg, format percent. Weekday x hour heatmap = kind heatmap, x started_at, bucket hour_of_day, y started_at, y_bucket weekday (no precomputed columns). Filter on jobName and status. Tables of runs: links {runId: 'https://{org}.dagster.cloud/{deployment}/runs/{runId}'} so each run opens in Dagster+.",
     boost_components: ["dagster_plus_run_events_ingestion", "static_site", "static_site_publish", "cron_schedule"],
   },
   {
