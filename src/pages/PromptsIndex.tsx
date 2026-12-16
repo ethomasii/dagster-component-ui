@@ -72,7 +72,7 @@ export function PromptsIndex() {
             </span>
           </div>
           <p style={{ fontSize: 15, color: "rgba(255,255,255,0.85)", margin: "0 0 12px", lineHeight: 1.55, maxWidth: 820 }}>
-            Example pipeline requests, from easy to hard. Send one to the DCC agent on this site, or
+            Real requests the DCC agent was tested on, from easy pipelines to live sites. Each links to the agent's saved answer, and sites link to the result. Send one to the DCC agent on this site, or
             copy it into Claude Code with the{" "}
             <Link to={`/skills/${SKILL_ID}`} style={{ color: "#67e8f9" }}>dagster-community-components skill</Link>{" "}
             installed.
@@ -282,6 +282,26 @@ function PromptCard({ p }: { p: DccPrompt }) {
           >
             Example + setup script <ArrowRight size={13} aria-hidden />
           </Link>
+        ) : null}
+        {p.answer ? (
+          <a
+            href={p.answer}
+            target="_blank"
+            rel="noreferrer"
+            style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, fontWeight: 600, color: "var(--cyan)", textDecoration: "none" }}
+          >
+            Agent&apos;s answer <ArrowRight size={13} aria-hidden />
+          </a>
+        ) : null}
+        {p.site ? (
+          <a
+            href={p.site}
+            target="_blank"
+            rel="noreferrer"
+            style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, fontWeight: 600, color: "var(--cyan)", textDecoration: "none" }}
+          >
+            Live site <ArrowRight size={13} aria-hidden />
+          </a>
         ) : null}
       </div>
     </article>

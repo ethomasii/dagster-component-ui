@@ -374,6 +374,13 @@ export function Layout({ children }: { children: ReactNode }) {
               Prompts
             </Link>
             <Link
+              to="/gallery"
+              style={navPillStyle(loc.pathname.startsWith("/gallery"))}
+              title="Sites, dashboards, workbooks and chat that agents built and Dagster keeps up to date"
+            >
+              Gallery
+            </Link>
+            <Link
               to="/cli"
               style={navPillStyle(loc.pathname.startsWith("/cli"))}
               title="Standalone Dagster+ CLI scripts — sync catalog views, sync custom metrics, pull credit usage"
