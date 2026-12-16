@@ -28,6 +28,70 @@ export function envVarsIn(yaml: string): string[] {
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "component";
 
+const DBT_PROFILES: Record<string, string> = {
+  "dbt-duckdb": `      type: duckdb\n      path: "{{ env_var('DBT_DUCKDB_PATH', 'dbt.duckdb') }}"`,
+  "dbt-snowflake": [
+    "      type: snowflake",
+    "      account: \"{{ env_var('SNOWFLAKE_ACCOUNT', 'my_account') }}\"",
+    "      user: \"{{ env_var('SNOWFLAKE_USER', 'my_user') }}\"",
+    "      password: \"{{ env_var('SNOWFLAKE_PASSWORD', '') }}\"",
+    "      role: \"{{ env_var('SNOWFLAKE_ROLE', 'TRANSFORMER') }}\"",
+    "      database: \"{{ env_var('SNOWFLAKE_DATABASE', 'ANALYTICS') }}\"",
+    "      warehouse: \"{{ env_var('SNOWFLAKE_WAREHOUSE', 'TRANSFORMING') }}\"",
+    "      schema: \"{{ env_var('DBT_SCHEMA', 'analytics') }}\"",
+    "      threads: 4",
+  ].join("\n"),
+  "dbt-bigquery": [
+    "      type: bigquery",
+    "      method: oauth",
+    "      project: \"{{ env_var('DBT_BIGQUERY_PROJECT', 'my-gcp-project') }}\"",
+    "      dataset: \"{{ env_var('DBT_SCHEMA', 'analytics') }}\"",
+    "      threads: 4",
+  ].join("\n"),
+  "dbt-postgres": [
+    "      type: postgres",
+    "      host: \"{{ env_var('DBT_PG_HOST', 'localhost') }}\"",
+    "      user: \"{{ env_var('DBT_PG_USER', 'postgres') }}\"",
+    "      password: \"{{ env_var('DBT_PG_PASSWORD', '') }}\"",
+    "      port: 5432",
+    "      dbname: \"{{ env_var('DBT_PG_DBNAME', 'postgres') }}\"",
+    "      schema: \"{{ env_var('DBT_SCHEMA', 'analytics') }}\"",
+    "      threads: 4",
+  ].join("\n"),
+  "dbt-databricks": [
+    "      type: databricks",
+    "      host: \"{{ env_var('DATABRICKS_HOST', 'example.cloud.databricks.com') }}\"",
+    "      http_path: \"{{ env_var('DATABRICKS_HTTP_PATH', '/sql/1.0/warehouses/abc') }}\"",
+    "      token: \"{{ env_var('DATABRICKS_TOKEN', '') }}\"",
+    "      schema: \"{{ env_var('DBT_SCHEMA', 'analytics') }}\"",
+    "      threads: 4",
+  ].join("\n"),
+};
+
+/** dbt project folders the YAML points at (`project: '{{ project_root }}/dbt'`) and the adapter to install. */
+export function dbtNeeds(snippets: string[], deps: Set<string>): { dirs: string[]; adapter?: string } {
+  const all = snippets.join("\n");
+  const dirs = new Set<string>();
+  for (const s of snippets) {
+    if (!/\btype:\s*["']?[\w.]*Dbt(Project|Cloud)?\w*Component/.test(s)) continue;
+    const m = s.match(/^\s*project(?:_dir)?:\s*["']?\{\{\s*project_root\s*\}\}\/([\w./-]+?)["']?\s*$/m);
+    if (m) dirs.add(m[1].replace(/\/+$/, ""));
+  }
+  if (!dirs.size) return { dirs: [] };
+  if ([...deps].some((d) => /^dbt-(?!core)/.test(d))) return { dirs: [...dirs] };
+  const hay = (all + " " + [...deps].join(" ")).toLowerCase();
+  const adapter = /bigquery|dagster-gcp/.test(hay)
+    ? "dbt-bigquery"
+    : /snowflake/.test(hay)
+      ? "dbt-snowflake"
+      : /databricks/.test(hay)
+        ? "dbt-databricks"
+        : /postgres|neon/.test(hay)
+          ? "dbt-postgres"
+          : "dbt-duckdb";
+  return { dirs: [...dirs], adapter };
+}
+
 export function buildScaffold(opts: {
   projectName: string;
   intent: string;
@@ -55,6 +119,10 @@ export function buildScaffold(opts: {
     if (seen) dir = `${dir}_${seen + 1}`;
     files.push({ dir, yaml: r.defs_snippet.trim() });
   }
+
+  const dbt = dbtNeeds(files.map((f) => f.yaml), deps);
+  if (dbt.adapter) deps.add(dbt.adapter);
+  const adapterKey = dbt.adapter ?? [...deps].find((d) => DBT_PROFILES[d]) ?? "dbt-duckdb";
 
   const STOP = new Set("a an the and or of to for in on at by with from into every each our my we i build create make set up setup dagster pipeline pipelines that which when new please using use add".split(" "));
   const words = opts.projectName.toLowerCase().match(/[a-z0-9]+/g)?.filter((w) => !STOP.has(w) && w.length > 1) ?? [];
@@ -94,6 +162,32 @@ export function buildScaffold(opts: {
     `DEFS=$(ls -d src/*/defs | head -1)`,
     "",
   );
+  for (const dir of dbt.dirs) {
+    out.push(
+      `# A starter dbt project so the definitions load. Replace it with your own: put your dbt project in ./${dir}`,
+      `# (or change the component's project: path). Connection settings come from the env vars in ${dir}/profiles.yml.`,
+      `if [ ! -f ${q(dir + "/dbt_project.yml")} ]; then`,
+      `  mkdir -p ${q(dir + "/models")}`,
+      `  cat > ${q(dir + "/dbt_project.yml")} <<'DCC_DBT'`,
+      "name: dcc_starter",
+      "version: '1.0.0'",
+      "profile: dcc_starter",
+      "model-paths: [models]",
+      "DCC_DBT",
+      `  cat > ${q(dir + "/profiles.yml")} <<'DCC_DBT'`,
+      "dcc_starter:",
+      "  target: dev",
+      "  outputs:",
+      "    dev:",
+      DBT_PROFILES[adapterKey] ?? DBT_PROFILES["dbt-duckdb"],
+      "DCC_DBT",
+      `  cat > ${q(dir + "/models/example_model.sql")} <<'DCC_DBT'`,
+      "select 1 as id",
+      "DCC_DBT",
+      "fi",
+      "",
+    );
+  }
   for (const f of files) {
     out.push(`mkdir -p "$DEFS/${f.dir}"`, `cat > "$DEFS/${f.dir}/defs.yaml" <<'DCC_YAML'`, f.yaml, "DCC_YAML", "");
   }
