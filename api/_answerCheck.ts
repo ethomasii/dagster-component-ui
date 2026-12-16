@@ -278,6 +278,14 @@ export async function checkAnswer(
           }
         }
       }
+      // dbt project components need project (or dbt_cloud_workspace for dbt Cloud); the JSON schema allows null because of
+      // the Cloud mode, so neither schema check catches it, and pydantic then fails `dg check defs` with "Field required".
+      // Without project: the scaffold also writes no starter dbt project.
+      if (/^(Enriched)?Dbt(Project)?Component$/.test(typeTail(doc.type)) && attrs.project == null && attrs.dbt_cloud_workspace == null) {
+        problems.push(`${name}: missing project, so \`dg check defs\` fails with "Field required". Set project: '{{ project_root }}/dbt' ` +
+          "(the setup script writes a starter dbt project there; say in assumptions the user replaces it with theirs), " +
+          "or dbt_cloud_workspace for dbt Cloud.");
+      }
       if (attrs.partition_type && attrs.partition_dimensions) {
         problems.push(`${name}: set partition_type (one axis) or partition_dimensions (several axes), not both.`);
       }
