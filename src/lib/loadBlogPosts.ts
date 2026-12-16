@@ -8,7 +8,10 @@
  */
 
 import {
+  COMMUNITY_CLI_BRANCH,
+  COMMUNITY_CLI_OWNER,
   COMMUNITY_CLI_RAW_BASE,
+  COMMUNITY_CLI_REPO,
   COMMUNITY_CLI_TREE_BASE,
 } from "../data/communityCliRepo";
 
@@ -117,4 +120,100 @@ export function formatBlogDate(d: Date): string {
     month: "long",
     day: "numeric",
   });
+}
+
+// ---------------------------------------------------------------------------
+// Rich-HTML posts (opt-in)
+//
+// A post whose frontmatter has `html: <folder>/<file>.html` is shown as that
+// page, in a sandboxed iframe, instead of its Markdown body. The Markdown
+// body stays the fallback for GitHub, RSS readers and fetch failures.
+// ---------------------------------------------------------------------------
+
+/**
+ * Serves the blog's asset files with real content types (raw.githubusercontent
+ * serves everything as text/plain). jsDelivr caps files at 20 MB.
+ */
+export const COMMUNITY_BLOG_CDN_BASE = `https://cdn.jsdelivr.net/gh/${COMMUNITY_CLI_OWNER}/${COMMUNITY_CLI_REPO}@${COMMUNITY_CLI_BRANCH}/blog`;
+
+/** Read one plain `key: value` line from a post's YAML frontmatter. */
+export function frontmatterValue(md: string, key: string): string | null {
+  const block = md.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!block) return null;
+  const line = block[1]
+    .split(/\r?\n/)
+    .find((l) => l.startsWith(`${key}:`));
+  if (!line) return null;
+  const value = line.slice(key.length + 1).trim().replace(/^["']|["']$/g, "");
+  return value || null;
+}
+
+/**
+ * The post's `html:` path, if it is a safe relative path inside blog/
+ * (no scheme, no leading slash, no `..`), else null.
+ */
+export function blogHtmlPath(md: string): string | null {
+  const p = frontmatterValue(md, "html");
+  if (!p) return null;
+  if (!/^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*\.html?$/.test(p)) return null;
+  if (p.split("/").includes("..")) return null;
+  return p;
+}
+
+const htmlCache = new Map<string, string>();
+
+/** Fetch a rich post's HTML file (relative to blog/). Cached per-session. */
+export async function fetchBlogPostHtml(path: string): Promise<string> {
+  const cached = htmlCache.get(path);
+  if (cached) return cached;
+  const url = `${COMMUNITY_BLOG_RAW_BASE}/${path}`;
+  const res = await fetch(url, { credentials: "omit" });
+  if (!res.ok) throw new Error(`Could not load ${path} (HTTP ${res.status})`);
+  const text = await res.text();
+  htmlCache.set(path, text);
+  return text;
+}
+
+export const BLOG_HTML_HEIGHT_MESSAGE = "dcr-blog-html-height";
+export const BLOG_HTML_THEME_MESSAGE = "dcr-blog-html-theme";
+
+/**
+ * Prepare a rich post's HTML for an iframe `srcdoc`:
+ * - `<base href>` at the post's folder on the CDN, so relative images and
+ *   video resolve with real content types; `target=_blank` opens links in a
+ *   new tab (the iframe is sandboxed, so in-frame navigation is unwanted);
+ * - `data-theme` on <html> to match the site's light/dark theme;
+ * - a small script that reports the document height to the parent (so the
+ *   iframe has no inner scrollbar) and applies theme changes it is sent.
+ */
+export function prepareBlogHtml(html: string, path: string, theme: "light" | "dark"): string {
+  const folder = path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "";
+  const baseHref = `${COMMUNITY_BLOG_CDN_BASE}/${folder}`;
+  const inject =
+    `<base href="${baseHref}" target="_blank">` +
+    `<style>html{overflow-y:hidden}</style>` +
+    `<script>(function(){` +
+    `var last=0;function send(){var b=document.body;if(!b)return;` +
+    `var h=Math.ceil(b.getBoundingClientRect().height);` +
+    `if(h&&h!==last){last=h;parent.postMessage({type:"${BLOG_HTML_HEIGHT_MESSAGE}",height:h},"*");}}` +
+    `document.addEventListener("DOMContentLoaded",function(){send();` +
+    `if(window.ResizeObserver)new ResizeObserver(send).observe(document.body);});` +
+    `window.addEventListener("load",send);document.addEventListener("toggle",send,true);` +
+    `if(document.fonts&&document.fonts.ready)document.fonts.ready.then(send);` +
+    `window.addEventListener("message",function(e){var d=e.data;` +
+    `if(d&&d.type==="${BLOG_HTML_THEME_MESSAGE}"&&(d.theme==="light"||d.theme==="dark"))` +
+    `document.documentElement.setAttribute("data-theme",d.theme);});` +
+    `})();</script>`;
+  let out = html;
+  // Theme on the root element (replace any existing data-theme).
+  out = out.replace(/<html\b([^>]*)>/i, (_m, attrs: string) => {
+    const cleaned = attrs.replace(/\sdata-theme=("[^"]*"|'[^']*'|\S+)/i, "");
+    return `<html${cleaned} data-theme="${theme}">`;
+  });
+  if (/<head\b[^>]*>/i.test(out)) {
+    out = out.replace(/<head\b[^>]*>/i, (m) => `${m}${inject}`);
+  } else {
+    out = `${inject}${out}`;
+  }
+  return out;
 }
