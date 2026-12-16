@@ -307,10 +307,24 @@ const PLAYBOOKS: Playbook[] = [
     boost_components: ["Stripe Ingestion", "DataFrame to BigQuery", "DataFrame to Snowflake"],
   },
   {
+    name: "stripe-refunds",
+    match: /\brefund/i,
+    hint:
+      "Issue refunds with Stripe Refund (one row per refund; idempotency key per row, skip_already_refunded, dry_run, per-row status DataFrame to log into the decision table). Put it after the approval gate; never an mcp_call to the Stripe MCP server for refunds.",
+    boost_components: ["Stripe Refund"],
+  },
+  {
+    name: "llm-usage-metadata",
+    match: /\b(tokens?|cost|prompt version|prompt_version|pay twice|paying twice)\b/i,
+    hint:
+      "LLM components log usage themselves; never add wrapper assets for it. agentic_pipeline: per step (version: -> agentic_prompt_version, agentic_step_tokens, agentic_cost_usd). Litellm Batch Completion, LiteLLM Agent, LLM Judge and checkpoint judge_verifiers: set prompt_version and they log llm/model, llm/prompt_version, llm/input_tokens, llm/output_tokens, llm/cost_usd, llm/calls_made. 'Don't pay twice on retries/reruns': Litellm Batch Completion cache_uri (fsspec dir, e.g. s3://bucket/llm-cache). Python Asset inline code may set a metadata dict next to result.",
+    boost_components: ["Litellm Batch Completion", "LLM Judge"],
+  },
+  {
     name: "dbt-transformation",
     match: /\bdbt\b/i,
     hint:
-      "dbt runs are its own component (official dagster-dbt integration). If the user mentions freshness / test failures, add a freshness check and Slack alert.",
+      "dbt runs are its own component (official dagster-dbt integration). If the user mentions freshness / test failures, add a freshness check and Slack alert. Point project: at '{{ project_root }}/dbt' (the setup script installs the warehouse's dbt adapter and writes a starter dbt project there if none exists); say in assumptions that the user replaces it with their own dbt project.",
     boost_components: ["Enriched dbt Project", "Dbt Command Asset"],
   },
   {
