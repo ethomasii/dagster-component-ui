@@ -34,6 +34,7 @@
  *   ANTHROPIC_API_KEY   — required, server-side only
  *   DCC_AGENT_MODEL     — optional override; default claude-sonnet-5-5
  */
+import { buildScaffold } from "./_scaffold.js";
 import { checkAnswer } from "./_answerCheck.js";
 import Anthropic from "@anthropic-ai/sdk";
 
@@ -80,6 +81,8 @@ type ManifestComponent = {
   readme_url?: string;
   schema_url?: string;
   example_url?: string;
+  component_type?: string;
+  dependencies?: { pip?: string[] };
 };
 type Manifest = { version: string; total?: number; components: ManifestComponent[] };
 
@@ -676,17 +679,13 @@ You will receive the FULL candidate catalog (each line: name, category, vendor, 
 15. **Videos from several clips:** generate clips with \`veo_video_generation\` (\`video_model: gemini-omni-1.2-flash\` works with a plain Gemini API key; Veo models need Vertex/Veo access) and narration with \`litellm_text_to_speech\`. Join them with \`video_compose\` (\`upstream_asset_key\` = the clips, \`audio_asset_key\` = the narration, \`caption_column\`). Publish with \`static_site_publish\`.
 16. **LLM model ids: use current ones.** Retired ids return 404 at run time. Anthropic: \`claude-sonnet-5-5\` (default), \`claude-opus-5-5\`, \`claude-haiku-5-5\` (with LiteLLM components prefix \`anthropic/\`). OpenAI: \`gpt-4o-mini\` / \`gpt-4o\`. Never older Claude ids such as \`claude-sonnet-4-5\` or \`claude-3-*\`.
 
-If include_shell_script is set, the shell script scaffolds a fresh project and adds each component:
-  uvx create-dagster project my_project --uv-sync
-  cd my_project
-  dg add defs <component_name>/<component_name>.yaml
-  ...
+If include_shell_script is set, the server writes the scaffold script itself from your defs_snippets: it creates the project, installs the registry package and every component's pip dependencies, writes each snippet verbatim to its own defs.yaml, asks for each env var the YAML names, and runs \`dg check defs\`. So every snippet must be complete and paste-ready (no "fill this in later" fields), and leave \`shell_script\` empty unless the user asks to deploy.
 
 Always state assumptions (schedule cadence, target vendor, auth method, sync mode) so the user can correct you.
 
 ## Deploying to Dagster+
 
-When the user asks to deploy, the \`shell_script\` scaffolds the project as above, then runs the deploy steps. Write it so it fails early with a clear message, never halfway through:
+When the user asks to deploy, write \`shell_script\` with ONLY the deploy steps below; the server puts them after its scaffold, and they run inside the new project directory (don't create the project or write YAML yourself). Write them so they fail early with a clear message, never halfway through:
 
 0. **Preflight.** Put this before anything else:
    - \`set -euo pipefail\`.
@@ -1284,7 +1283,7 @@ export default async function handler(req: any, res: any) {
           ]
         : []),
       includeShell
-        ? "The user wants a full project scaffold — include a `shell_script` in your answer."
+        ? "The user wants a full project scaffold. The server builds it from your defs_snippets; write `shell_script` only for deploy steps if they asked to deploy."
         : "The user wants a recommendation only — do not include a `shell_script`.",
       playbookBlock,
     ].join("\n");
@@ -1710,6 +1709,23 @@ export default async function handler(req: any, res: any) {
         const comp = componentsByName.get(rec.component_name);
         rec.component_id = componentIdOf(comp);
       }
+    }
+
+    // The scaffold script is built from the answer itself (see _scaffold.ts), so it always matches
+    // the YAML shown; deploy steps the model wrote (when asked to deploy) run after it.
+    if (includeShell && finalAnswer.recommendations?.some((r) => r.defs_snippet?.trim())) {
+      const scaffold = buildScaffold({
+        projectName: originalIntent(priorConversation) || intent,
+        intent: priorConversation ? `${originalIntent(priorConversation)}\n${intent}` : intent,
+        summary: finalAnswer.summary,
+        recommendations: finalAnswer.recommendations,
+        assumptions: finalAnswer.assumptions,
+        manifest: manifest.components,
+      });
+      const deploy = (finalAnswer.shell_script || "").trim();
+      finalAnswer.shell_script = /\bdg plus\b|gh repo create/.test(deploy)
+        ? `${scaffold.replace(/\necho "✓ [^\n]*\n?$/, "\n")}\n# ---- Deploy (written by the agent) ----\n${deploy.replace(/^#!.*\n/, "")}\n`
+        : scaffold;
     }
 
     // Build the replayable history for a follow-up question. `messages`
