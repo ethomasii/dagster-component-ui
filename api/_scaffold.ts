@@ -11,7 +11,7 @@
 export type ScaffoldRec = { component_name: string; component_id?: string; defs_snippet: string };
 export type ScaffoldManifestEntry = { id?: string; component_type?: string; dependencies?: { pip?: string[] } };
 
-const SECRET = /(KEY|TOKEN|SECRET|PASSWORD|PASSWD|PRIVATE|CREDENTIAL|DSN|_URL|_URI|CONNECTION)/;
+import { askHeader, askLines, askTokens, todoLines } from "./_setupShell.js";
 
 /** Env var names a snippet reads: values of *_env / *_env_var(s) keys and {{ env.X }} / env("X") templates. */
 export function envVarsIn(yaml: string): string[] {
@@ -121,13 +121,8 @@ export function buildScaffold(opts: {
   }
 
   // `__ASK_<NAME>__` marks a value only the user knows (see the agent's "Values the user doesn't know yet").
-  const asks = [...new Set(files.flatMap((f) => f.yaml.match(/__ASK_[A-Z0-9_]+__/g) ?? []))].sort();
-  const askNote = (tok: string) => {
-    const bullet = (opts.assumptions ?? []).find((a) => a.includes(tok)) ?? "";
-    const m = new RegExp(`${tok}\\s*[:=(-]?\\s*([^;,]+)`).exec(bullet);
-    const human = tok.slice(6, -2).toLowerCase().replace(/_/g, " ");
-    return (m?.[1] ?? human).replace(/[)\s.]+$/, "").slice(0, 120) || human;
-  };
+  const asks = askTokens(files.map((f) => f.yaml), opts.assumptions ?? []);
+  const envList = [...envs.entries()];
 
   const dbt = dbtNeeds(files.map((f) => f.yaml), deps);
   if (dbt.adapter) deps.add(dbt.adapter);
@@ -152,15 +147,11 @@ export function buildScaffold(opts: {
     out.push("#", "# Before the first run, check these assumptions:");
     for (const a of opts.assumptions) out.push(comment(`- ${a}`));
   }
-  if (asks.length) {
-    out.push("#", "# !!! Values you still need to provide (the script asks for each; Enter leaves it unfilled):");
-    for (const t of asks) out.push(comment(`!!!   ${t}: ${askNote(t)}`));
-    out.push("#   Or set them first, e.g. ASK_SLACK_CHANNEL_ID=C0123 bash this_script.sh");
-  }
+  for (const l of askHeader(asks)) out.push(l.startsWith("# !!!   ") ? comment(l.slice(2)) : l);
   out.push(
     "#",
     "# Usage: bash this_script.sh [project_dir]",
-    "#   DCC_NO_PROMPT=1      don't ask for env vars (set them in .env later)",
+    "#   DCC_NO_PROMPT=1      ask nothing (anything still needed is listed in SETUP_TODO.md)",
     "#   DCC_PACKAGE=<spec>   install dagster-community-components from <spec> (a version pin, git URL or wheel)",
     "set -euo pipefail",
     "",
@@ -205,58 +196,11 @@ export function buildScaffold(opts: {
   for (const f of files) {
     out.push(`mkdir -p "$DEFS/${f.dir}"`, `cat > "$DEFS/${f.dir}/defs.yaml" <<'DCC_YAML'`, f.yaml, "DCC_YAML", "");
   }
-  if (asks.length) {
-    out.push(
-      "# Values only you know. Each one is asked for once (or read from ASK_<NAME> in your shell) and written",
-      "# into the YAML. Anything you skip stays as __ASK_<NAME>__ and is listed at the end.",
-      `fill() {`,
-      `  local token=$1 what=$2 name=\${1#__} v="" f c`,
-      `  name=\${name%__}`,
-      `  v=\${!name:-}`,
-      `  if [ -z "$v" ] && [ -z "\${DCC_NO_PROMPT:-}" ] && [ -r /dev/tty ]; then read -rp "$what (Enter to fill in later): " v </dev/tty; fi`,
-      `  [ -z "$v" ] && return 0`,
-      `  for f in "$DEFS"/*/defs.yaml; do`,
-      `    grep -q "$token" "$f" || continue`,
-      `    c=$(cat "$f"; printf x); c=\${c%x}`,
-      `    printf '%s' "\${c//"$token"/"$v"}" > "$f"`,
-      `  done`,
-      `}`,
-    );
-    for (const t of asks) out.push(`fill ${t} ${q(askNote(t))}`);
-    out.push("");
-  }
-  if (envs.size) {
-    out.push(
-      "# Env vars the YAML reads. Each one not already set in your shell or .env is asked for once and",
-      "# saved to .env (keep .env out of git). In Dagster+, set them under Deployment -> Environment variables.",
-      "touch .env",
-      `ask() {`,
-      `  local name=$1 what=$2 secret=$3 v=""`,
-      `  if [ -n "\${!name:-}" ] || grep -q "^$name=" .env; then return; fi`,
-      `  if [ -n "\${DCC_NO_PROMPT:-}" ] || [ ! -r /dev/tty ]; then echo "  - set $name in .env ($what)"; return; fi`,
-      `  if [ "$secret" = 1 ]; then read -rsp "$name ($what, input hidden, Enter to skip): " v </dev/tty; echo; else read -rp "$name ($what, Enter to skip): " v </dev/tty; fi`,
-      `  [ -n "$v" ] && printf '%s=%s\\n' "$name" "$v" >> .env || true`,
-      `}`,
-    );
-    for (const [n, comp] of envs) out.push(`ask ${n} ${q(`used by ${comp}`)} ${SECRET.test(n) ? 1 : 0}`);
-    out.push("");
-  }
-  out.push(`uv run dg check defs`);
-  if (asks.length) {
-    out.push(
-      `LEFT=$(grep -rn "__ASK_[A-Z0-9_]*__" "$DEFS" || true)`,
-      `if [ -n "$LEFT" ]; then`,
-      `  echo`,
-      `  echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"`,
-      `  echo "!!  NOT READY TO RUN: these values still need filling in"`,
-      `  echo "$LEFT" | sed "s|^|!!    $PROJECT/|"`,
-      `  echo "!!  dg check defs passes with them, but runs will fail until you replace"`,
-      `  echo "!!  each __ASK_<NAME>__ in the files above with the real value."`,
-      `  echo "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!"`,
-      `  exit 0`,
-      `fi`,
-    );
-  }
-  out.push(`echo "✓ $PROJECT is ready. Start it with: cd $PROJECT && uv run dg dev"`, "");
+  if (asks.length || envList.length) out.push(...askLines(asks, envList, '"$DEFS"'));
+  out.push(`uv run dg check defs`, ...todoLines(asks, envList, '"$DEFS"', "local"));
+  out.push(
+    `if [ "$TODO_LEFT" = 1 ]; then echo "Project built in $PROJECT. Fill in SETUP_TODO.md, then: cd $PROJECT && uv run dg dev"; else echo "✓ $PROJECT is ready. Start it with: cd $PROJECT && uv run dg dev"; fi`,
+    "",
+  );
   return out.join("\n");
 }
