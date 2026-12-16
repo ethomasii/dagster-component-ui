@@ -1251,6 +1251,57 @@ const ANSWER_TOOL = {
 //   progress    { message: string }        — human-facing status line
 //   answer      { ...ToolInput, meta: ... } — final structured answer
 //   error       { message: string }        — fatal error
+/** The first turn's static block: the full catalog, official integrations, walkthroughs index and skill.
+ *  It depends only on the manifest and the cached indexes, never on the intent, so a shared chat can drop
+ *  it (it is most of the chat's size) and the server rebuilds it when the chat is continued. */
+export const STATIC_CATALOG_MARKER = "[[DCC_STATIC_CATALOG]]";
+async function buildStaticCatalogBlock(
+  manifest: { components: ManifestComponent[] },
+  emit: (type: string, data?: Record<string, unknown>) => void,
+): Promise<string> {
+  const catalogComponents = manifest.components.filter((c) => c.name);
+  const catalog = catalogComponents.map(compactLine).join("\n");
+  emit("progress", {
+    message: `Sending the full catalog (${catalogComponents.length} components, nothing filtered out)`,
+  });
+
+  emit("progress", { message: "Loading walkthroughs index…" });
+  // Inline the walkthroughs index (~30k tokens). Non-fatal if it fails
+  // to fetch — agent still works without it, just can't recommend
+  // specific end-to-end demos.
+  const walkthroughsIndex = await loadWalkthroughsIndex();
+  const walkthroughsBlock = walkthroughsIndex
+    ? `\nWALKTHROUGHS INDEX (live-validated end-to-end demos — cite by slug in fetch_walkthrough):\n\n${walkthroughsIndex}\n`
+    : "";
+
+  // Inline the dagster-community-components skill's SKILL.md (short —
+  // hard rules + CLI quick reference + decision table). Its deeper
+  // reference/*.md pages are fetched on demand via fetch_skill_reference
+  // instead of inlined here, so this stays cheap.
+  const skillMd = await loadSkillMd();
+  const skillBlock = skillMd
+    ? `\nDAGSTER-COMMUNITY-COMPONENTS SKILL (published reference for this exact registry — deeper topics available via fetch_skill_reference):\n\n${skillMd}\n`
+    : "";
+
+  // Everything below is identical across every request within the
+  // manifest/walkthroughs cache window (5-30 min) — it doesn't depend on
+  // `intent`. Gets its own cache_control breakpoint so the ~full-catalog
+  // + walkthroughs text (the expensive part of this prompt) is read from
+  // cache, not reprocessed, on every request that lands in that window —
+  // not just repeat turns within one conversation.
+  const staticCatalogBlock = [
+    `Candidate DCC registry catalog (${catalogComponents.length} components — the FULL catalog; PREFER these when any of them fit):`,
+    catalog,
+    "",
+    `OFFICIAL INTEGRATIONS (Dagster-maintained \`dagster-<vendor>\` packages — the fallback layer when no registry component in the candidate list fits. Also useful as building blocks that some registry components wrap):`,
+    formatOfficialIntegrations(),
+    walkthroughsBlock,
+    skillBlock,
+    "Remember: fetch_component_schema for every registry component you're about to include in defs_snippet. Use fetch_component_readme when the user asks HOW something works. Use fetch_walkthrough when they want an end-to-end example. Use fetch_skill_reference for CLI-usage questions, YAML-writing conventions, or registry-wide questions (categories, validation tiers). Only cite the official `dagster-<vendor>` package when no registry component in the candidate list fits — the registry layer is the default.",
+  ].join("\n");
+  return staticCatalogBlock;
+}
+
 export default async function handler(req: any, res: any) {
   if (req.method !== "POST") {
     res.status(405).json({ error: "POST only" });
@@ -1375,6 +1426,16 @@ export default async function handler(req: any, res: any) {
         ? "\n\nSchemas for the components you planned, fetched for you (current; don't fetch these again):\n" +
           loaded.map((x) => `### ${x.n}\n${JSON.stringify(x.schema)}`).join("\n")
         : "";
+      // A chat continued from a share link arrives with the static catalog block replaced by a marker
+      // (see snapshotForShare); put the current block back so the model has the catalog again.
+      const first = priorConversation[0];
+      if (first?.role === "user" && Array.isArray(first.content)) {
+        const b0 = first.content[0] as { type?: string; text?: string };
+        if (b0?.type === "text" && b0.text === STATIC_CATALOG_MARKER) {
+          emit("progress", { message: "Restoring the catalog for this shared chat…" });
+          b0.text = await buildStaticCatalogBlock(manifest, emit);
+        }
+      }
       messages = [...priorConversation, { role: "user", content: followUpBlock + schemaBlock }];
     } else {
       // Fixed, intent-INDEPENDENT order (manifest order, every component) —
@@ -1388,46 +1449,7 @@ export default async function handler(req: any, res: any) {
       // every component regardless of order.) scoreCatalog is still used
       // below for search_component_readmes's shortlist, which isn't part of
       // this cached block.
-      const catalogComponents = manifest.components.filter((c) => c.name);
-      const catalog = catalogComponents.map(compactLine).join("\n");
-      emit("progress", {
-        message: `Sending the full catalog (${catalogComponents.length} components, nothing filtered out)`,
-      });
-
-      emit("progress", { message: "Loading walkthroughs index…" });
-      // Inline the walkthroughs index (~30k tokens). Non-fatal if it fails
-      // to fetch — agent still works without it, just can't recommend
-      // specific end-to-end demos.
-      const walkthroughsIndex = await loadWalkthroughsIndex();
-      const walkthroughsBlock = walkthroughsIndex
-        ? `\nWALKTHROUGHS INDEX (live-validated end-to-end demos — cite by slug in fetch_walkthrough):\n\n${walkthroughsIndex}\n`
-        : "";
-
-      // Inline the dagster-community-components skill's SKILL.md (short —
-      // hard rules + CLI quick reference + decision table). Its deeper
-      // reference/*.md pages are fetched on demand via fetch_skill_reference
-      // instead of inlined here, so this stays cheap.
-      const skillMd = await loadSkillMd();
-      const skillBlock = skillMd
-        ? `\nDAGSTER-COMMUNITY-COMPONENTS SKILL (published reference for this exact registry — deeper topics available via fetch_skill_reference):\n\n${skillMd}\n`
-        : "";
-
-      // Everything below is identical across every request within the
-      // manifest/walkthroughs cache window (5-30 min) — it doesn't depend on
-      // `intent`. Gets its own cache_control breakpoint so the ~full-catalog
-      // + walkthroughs text (the expensive part of this prompt) is read from
-      // cache, not reprocessed, on every request that lands in that window —
-      // not just repeat turns within one conversation.
-      const staticCatalogBlock = [
-        `Candidate DCC registry catalog (${catalogComponents.length} components — the FULL catalog; PREFER these when any of them fit):`,
-        catalog,
-        "",
-        `OFFICIAL INTEGRATIONS (Dagster-maintained \`dagster-<vendor>\` packages — the fallback layer when no registry component in the candidate list fits. Also useful as building blocks that some registry components wrap):`,
-        formatOfficialIntegrations(),
-        walkthroughsBlock,
-        skillBlock,
-        "Remember: fetch_component_schema for every registry component you're about to include in defs_snippet. Use fetch_component_readme when the user asks HOW something works. Use fetch_walkthrough when they want an end-to-end example. Use fetch_skill_reference for CLI-usage questions, YAML-writing conventions, or registry-wide questions (categories, validation tiers). Only cite the official `dagster-<vendor>` package when no registry component in the candidate list fits — the registry layer is the default.",
-      ].join("\n");
+      const staticCatalogBlock = await buildStaticCatalogBlock(manifest, emit);
 
       messages = [
         {
