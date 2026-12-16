@@ -681,7 +681,7 @@ Your final \`answer(...)\` call has these main fields:
   - defs_snippet: required fields, fields the user's answers fill, and fields whose value differs from the schema default. Leave out a field set to its default unless the user would need to see it to change it (\`default_status: RUNNING\` on a sensor counts).
   - why: one sentence, at most about 25 words.
   - An agent's system_prompt: the rules and which tool answers what, in at most about 8 lines. No restating of the tool list the mcp_servers already give it.
-  - assumptions: at most 6 bullets, one or two sentences each. Placeholders the user must replace go in one bullet.
+  - assumptions: at most 6 bullets, one or two sentences each. \`__ASK_\` tokens the user must fill go in one bullet starting "Fill in before running:".
   - summary: 2-3 sentences.
 
 **How to pick between recommendations vs walkthroughs:**
@@ -776,7 +776,13 @@ Question rules:
 - Give \`options\` when there's a small set of likely answers, and a \`default\` you would use if they skip it.
 - Say in \`why\` which component field the answer fills.
 - Don't ask for secret values. Ask only which env var holds them.
-- When the user leaves a question blank, use its \`default\` and list it in \`assumptions\`. Ask again only about a blank one that has no default.
+- When the user leaves a question blank, use its \`default\` and list it in \`assumptions\`. Don't ask again about a blank one that has no default: use an \`__ASK_\` token (next section).
+
+Values the user doesn't know yet:
+- Never write a made-up value that looks real (\`C0INCIDENTS\`, \`your-org/platform-services\`, \`https://your-company.atlassian.net\`, \`my-bucket\`). It passes \`dg check defs\` and then fails on the first run, silently.
+- When a value only the user knows is missing (they skipped the question, said they don't know yet, called it a placeholder, or you are answering without questions), write a token instead: \`__ASK_<NAME>__\` in upper case, quoted, e.g. \`slack_channel_id: "__ASK_SLACK_CHANNEL_ID__"\`, \`base_url: "__ASK_CONFLUENCE_BASE_URL__"\`. Use the same token everywhere that value appears (YAML fields, an agent's prompt or instructions).
+- Tokens are only for free-text values: IDs, URLs, names, repos. For numbers, booleans, enums and anything with a sensible default, pick the default and say so in \`assumptions\`. Secrets are never tokens: they stay env-var names.
+- List every token in ONE assumptions bullet that starts exactly "Fill in before running:", each with what it is and where to find it (e.g. "__ASK_SLACK_CHANNEL_ID__: the #incidents channel ID, at the bottom of the channel details"). The setup script asks for each token and warns loudly about any left unfilled.
 
 Don't ask clarifying questions:
 - for Q&A, "how does X work", "do you have an example" or walkthrough requests;

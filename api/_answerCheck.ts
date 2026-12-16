@@ -126,7 +126,10 @@ type SchemaAttr = { required?: boolean; default?: unknown };
 /** Real fields that schema.json leaves out because they are pydantic aliases (counted across every example.yaml). */
 const ALIASED_FIELDS = new Set(["model", "schema", "workspace", "project", "exclude", "on_materialize"]);
 
-const PLACEHOLDER = /__[A-Z][A-Z0-9_]*__|<placeholder[^>]*>|\bTODO\b|\bCHANGEME\b/;
+// `__ASK_<NAME>__` is the deliberate token for a value only the user knows (the setup script asks for it);
+// any other `__X__`, TODO or CHANGEME is a placeholder left in by mistake.
+const PLACEHOLDER = /__(?!ASK_)[A-Z][A-Z0-9_]*__|<placeholder[^>]*>|\bTODO\b|\bCHANGEME\b/;
+const ASK_TOKEN = /__ASK_[A-Z0-9_]+__/g;
 
 function walk(v: unknown, visit: (key: string, value: unknown) => void) {
   if (Array.isArray(v)) v.forEach((x) => walk(x, visit));
@@ -204,6 +207,10 @@ export async function checkAnswer(
     if (boolKey) problems.push(`${name}: the key ${boolKey[1]}: is read as a boolean by Dagster's YAML loader (YAML 1.1). Quote it: '${boolKey[1]}':`);
     const m = snippet.match(PLACEHOLDER);
     if (m) problems.push(`${name}: replace the placeholder "${m[0]}" with a real value (or a sensible default).`);
+    for (const tok of new Set(snippet.match(ASK_TOKEN) ?? [])) {
+      if (!said.includes(tok)) problems.push(`${name}: list ${tok} in the assumptions bullet that starts "Fill in before running:", with what it is and where to find it.`);
+      if (new RegExp(`:\\s*${tok}\\b`).test(snippet)) problems.push(`${name}: quote the token: "${tok}".`);
+    }
 
     let schemaAttrs: Record<string, SchemaAttr> | null = null;
     try {
