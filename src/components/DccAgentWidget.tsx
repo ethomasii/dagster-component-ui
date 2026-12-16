@@ -1044,7 +1044,7 @@ function AnswerBlock({
       {canOfferScaffold && !localScript && (
         <button
           type="button"
-          onClick={() => setLocalScript(buildScaffoldScript(answer.recommendations ?? []))}
+          onClick={() => setLocalScript(buildScaffoldScript(answer.recommendations ?? [], undefined, answer.assumptions ?? []))}
           disabled={scaffoldDisabled}
           title="Build a ready-to-run scaffold script from these recommendations"
           style={{
@@ -1081,7 +1081,7 @@ function AnswerBlock({
         !(answer.shell_script ?? "").includes("dg plus deploy") && (
           <DeployPanel
             disabled={scaffoldDisabled}
-            onRequest={(repo, org, kind) => setDeployScript(buildDeployScript(answer.recommendations ?? [], { repo, org, kind }))}
+            onRequest={(repo, org, kind) => setDeployScript(buildDeployScript(answer.recommendations ?? [], { repo, org, kind }, answer.assumptions ?? []))}
           />
         )}
 
@@ -1166,33 +1166,44 @@ function DeployPanel({
     <section className="dcc-fade-in" style={{ border: "1px solid var(--border)", borderRadius: 8, padding: 10 }}>
       <div style={sectionTitleStyle}>Deploy to your Dagster+ org</div>
       <p style={{ fontSize: 12, margin: "4px 0 8px", color: "var(--text-muted)", lineHeight: 1.5 }}>
-        This builds a script that creates a GitHub repo with this project and a GitHub Actions workflow that deploys
-        it to Dagster+. Serverless runs on Dagster's infrastructure. Hybrid runs on your own agent (Kubernetes, ECS or
-        Docker) and needs a container registry. The script checks that git, uv and a signed-in GitHub CLI are present
-        before it changes anything. The first deploy is a branch deployment, so you can look before merging. Run it in a{" "}
+        This builds a script you run in an empty folder. It sets up the project, asks for the values and keys it needs
+        (skip any you don't know yet: they're listed in a SETUP_TODO.md file instead of failing), signs you in to
+        Dagster+ in your browser, copies your keys into Dagster+ and deploys. If Docker is running on your computer it
+        deploys from there; if not, it puts the project in a private GitHub repo (signing you in to GitHub in the
+        browser) and GitHub builds and deploys it. You never copy a token, and nothing you type here leaves your
+        browser. It installs uv if it's missing; for the GitHub route it needs git and the GitHub CLI, which a{" "}
         <a href="https://github.com/codespaces" target="_blank" rel="noopener noreferrer" style={{ color: "var(--cyan)" }}>
           GitHub Codespace
         </a>{" "}
-        to do it all in the browser. The script is untested, so you may need to fix things, but you'll have the code. It's
-        built right here: nothing you type leaves your browser, and you never paste a token into this page. Need an org?{" "}
+        has preinstalled. Need an org?{" "}
         <a href="https://dagster.cloud/signup" target="_blank" rel="noopener noreferrer" style={{ color: "var(--cyan)" }}>
           Start a Dagster+ trial
         </a>
         .
       </p>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 8 }}>
-        <input style={input} placeholder="GitHub repo, e.g. my-org/stock-dashboard" value={repo} onChange={(e) => setRepo(e.target.value)} />
-        <input style={input} placeholder="Dagster+ org, e.g. acme" value={org} onChange={(e) => setOrg(e.target.value)} />
         <select
           style={{ ...input, flex: "0 0 auto", minWidth: 0 }}
           value={kind}
           onChange={(e) => setKind(e.target.value as "serverless" | "hybrid")}
           aria-label="Deployment type"
         >
-          <option value="serverless">Serverless</option>
-          <option value="hybrid">Hybrid (own agent)</option>
+          <option value="serverless">Serverless (Dagster runs it)</option>
+          <option value="hybrid">Hybrid (your own agent)</option>
         </select>
+        <input
+          style={input}
+          placeholder="Project / repo name, e.g. stock-dashboard (optional)"
+          value={repo}
+          onChange={(e) => setRepo(e.target.value)}
+        />
+        <input style={input} placeholder="Dagster+ org (optional: picked when you sign in)" value={org} onChange={(e) => setOrg(e.target.value)} />
       </div>
+      {kind === "hybrid" && (
+        <p style={{ fontSize: 11.5, margin: "0 0 8px", color: "var(--text-muted)", lineHeight: 1.5 }}>
+          Hybrid always deploys through GitHub and also needs a running Dagster+ agent and a container registry.
+        </p>
+      )}
       <button type="button" style={btn} disabled={disabled} onClick={() => onRequest(repo, org, kind)}>
         <Sparkles size={11} aria-hidden />
         Generate deploy script
