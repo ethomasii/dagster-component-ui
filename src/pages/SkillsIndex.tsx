@@ -131,6 +131,9 @@ export function SkillsIndex() {
             </Link>{" "}
             — a different mechanism, not listed here.
           </p>
+          <p style={{ fontSize: 13, color: "rgba(255,255,255,0.65)", margin: "8px 0 0", lineHeight: 1.5 }}>
+            Not sure where to start? <Link to="/prompts" style={{ color: "#67e8f9" }}>Prompts to try</Link> lists example pipeline requests you can send to the DCC agent or Claude Code.
+          </p>
         </div>
       </PageHeroBand>
 

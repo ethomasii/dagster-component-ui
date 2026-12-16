@@ -9,6 +9,7 @@ import { VendorDetail } from "./pages/VendorDetail";
 import { CategoriesIndex } from "./pages/CategoriesIndex";
 import { CategoryDetail } from "./pages/CategoryDetail";
 import { AgenticIndex } from "./pages/AgenticIndex";
+import { PromptsIndex } from "./pages/PromptsIndex";
 import { SkillsIndex } from "./pages/SkillsIndex";
 import { SkillDetail } from "./pages/SkillDetail";
 import { CliIndex } from "./pages/CliIndex";
@@ -41,6 +42,7 @@ export default function App() {
           <Route path="/categories" element={<CategoriesIndex />} />
           <Route path="/categories/:slug" element={<CategoryDetail />} />
           <Route path="/agentic" element={<AgenticIndex />} />
+          <Route path="/prompts" element={<PromptsIndex />} />
           <Route path="/skills" element={<SkillsIndex />} />
           <Route path="/skills/:id" element={<SkillDetail />} />
           <Route path="/cli" element={<CliIndex />} />

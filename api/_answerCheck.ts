@@ -299,7 +299,10 @@ export async function checkAnswer(
       }
       for (const n of strings(attrs.asset_name)) produced.add(n);
       if (/Pipeline|Builder/.test(typeTail(doc.type))) for (const n of strings(attrs.asset_name)) multiAsset.add(n);
-      if (/^Checkpoint(Component)?$/.test(typeTail(doc.type)) && !strings(attrs.gated_asset_keys).length && !strings(attrs.gated_asset_key).length) {
+      const isCheckpoint = /^Checkpoint(Component)?$/.test(typeTail(doc.type));
+      // checkpoint (assets/ai/checkpoint) builds two assets from asset_name: <asset_name>_artifact and <asset_name>_accepted.
+      if (isCheckpoint) for (const n of strings(attrs.asset_name)) { produced.add(`${n}_artifact`); produced.add(`${n}_accepted`); }
+      if (isCheckpoint && !strings(attrs.gated_asset_keys).length && !strings(attrs.gated_asset_key).length) {
         problems.push(`${name}: checkpoint needs at least one asset in gated_asset_keys (the agent asset(s) whose artifacts it gates); without one the project fails to load.`);
       }
       const isCheck = /Check|Sensor/.test(typeTail(doc.type));

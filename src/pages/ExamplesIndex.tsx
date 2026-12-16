@@ -266,7 +266,7 @@ export function ExamplesIndex() {
           >
             End-to-end demos
           </h1>
-          <p style={{ fontSize: 15, color: "rgba(255,255,255,0.85)", margin: "0 0 20px", lineHeight: 1.55 }}>
+          <p style={{ fontSize: 15, color: "rgba(255,255,255,0.85)", margin: "0 0 8px", lineHeight: 1.55 }}>
             This page mirrors the demos folder README from the CLI repo—it updates whenever that file changes (no duplicated
             list in this codebase). Browse the folder on GitHub:{" "}
             <a href={COMMUNITY_CLI_EXAMPLES_TREE_WEB} target="_blank" rel="noreferrer" style={{ color: "#67e8f9" }}>
@@ -277,6 +277,9 @@ export function ExamplesIndex() {
               Get started
             </Link>{" "}
             has install steps and a pip-only path.
+          </p>
+          <p style={{ fontSize: 13, color: "rgba(255,255,255,0.65)", margin: "0 0 20px", lineHeight: 1.5 }}>
+            Not sure where to start? <Link to="/prompts" style={{ color: "#67e8f9" }}>Prompts to try</Link> lists example pipeline requests you can send to the DCC agent or Claude Code.
           </p>
 
           {!loading && !error && linkedReadme != null && (

@@ -109,11 +109,14 @@ export function AgenticIndex() {
             pipelines, agents, MCP tool servers an agent calls, human-in-the-loop approval,
             memory/registry, and the chat-platform wiring that triggers a run and posts its reply.
           </p>
-          <p style={{ fontSize: 13, color: "rgba(255,255,255,0.65)", margin: "0 0 24px", lineHeight: 1.5 }}>
+          <p style={{ fontSize: 13, color: "rgba(255,255,255,0.65)", margin: "0 0 8px", lineHeight: 1.5 }}>
             Narrower than browsing <Link to="/categories/ai" style={{ color: "#67e8f9" }}>category: ai</Link> directly —
             that category also holds single-shot LLM utilities that don't run an agent loop.
             Most sections are manifest-tagged <code className="mono" style={{ fontSize: 12, background: "rgba(255,255,255,0.14)", color: "#fff" }}>tags: ["agentic", …]</code>;
             "Context & knowledge" also includes close siblings that build or serve what those agents read from, without being agent loops themselves.
+          </p>
+          <p style={{ fontSize: 13, color: "rgba(255,255,255,0.65)", margin: "0 0 24px", lineHeight: 1.5 }}>
+            Not sure where to start? <Link to="/prompts" style={{ color: "#67e8f9" }}>Prompts to try</Link> lists example pipeline requests you can send to the DCC agent or Claude Code.
           </p>
 
           <form

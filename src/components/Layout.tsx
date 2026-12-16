@@ -367,6 +367,13 @@ export function Layout({ children }: { children: ReactNode }) {
               Agentic
             </Link>
             <Link
+              to="/prompts"
+              style={navPillStyle(loc.pathname.startsWith("/prompts"))}
+              title="Example pipeline prompts to send to the DCC agent or Claude Code"
+            >
+              Prompts
+            </Link>
+            <Link
               to="/cli"
               style={navPillStyle(loc.pathname.startsWith("/cli"))}
               title="Standalone Dagster+ CLI scripts — sync catalog views, sync custom metrics, pull credit usage"
