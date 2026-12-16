@@ -51,8 +51,6 @@ const ITEMS: Item[] = [
     blurb: "Every asset check's latest result and 30-day pass rate, worst first." },
   { title: "Human review site", kind: "Review page", promptN: 61, signIn: true, url: "https://ask-dagster-reviews.vercel.app",
     blurb: "Agent outputs waiting for a person: approve, edit or reject, and the pipeline continues." },
-  { title: "Project landing page", kind: "Site", promptN: 68, url: "https://ethomasii.github.io/dcc-landing/",
-    blurb: "A landing page with an AI-written pitch and live stats from the component registry." },
 ];
 
 const linkStyle = {
