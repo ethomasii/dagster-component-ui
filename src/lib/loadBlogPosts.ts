@@ -113,12 +113,17 @@ export function stripFrontmatter(md: string): string {
   return match ? md.slice(match[0].length) : md;
 }
 
-/** Human-friendly date string for post cards + detail pages. */
+/**
+ * Human-friendly date string for post cards + detail pages.
+ * Feed dates are calendar dates stored as midnight UTC, so format in UTC;
+ * local time would show the previous day west of Greenwich.
+ */
 export function formatBlogDate(d: Date): string {
   return d.toLocaleDateString(undefined, {
     year: "numeric",
     month: "long",
     day: "numeric",
+    timeZone: "UTC",
   });
 }
 
