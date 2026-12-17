@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ChevronDown, Rss, Search } from "lucide-react";
+import { ChevronDown, Menu, Rss, Search, X } from "lucide-react";
 import { DccAgentWidget } from "./DccAgentWidget";
 
 // GitHub's Octocat mark — inline SVG since lucide-react dropped brand icons for licensing.
@@ -103,7 +103,7 @@ function LearnDropdown() {
   };
 
   return (
-    <div ref={rootRef} style={{ position: "relative" }}>
+    <div ref={rootRef} className="learn-dropdown" style={{ position: "relative" }}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -133,6 +133,7 @@ function LearnDropdown() {
       {open && (
         <div
           role="menu"
+          className="learn-dropdown-menu"
           style={{
             position: "absolute",
             top: "calc(100% + 6px)",
@@ -247,6 +248,11 @@ function LearnDropdown() {
 export function Layout({ children }: { children: ReactNode }) {
   const loc = useLocation();
   const { openSearchPalette } = useCatalog();
+  // Phone-width nav menu (the links collapse behind a menu button below 860px; see index.css).
+  const [navOpen, setNavOpen] = useState(false);
+  useEffect(() => {
+    setNavOpen(false);
+  }, [loc.pathname]);
 
   return (
     <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
@@ -261,6 +267,7 @@ export function Layout({ children }: { children: ReactNode }) {
         }}
       >
         <div
+          className="site-header-inner"
           style={{
             maxWidth: 1200,
             margin: "0 auto",
@@ -274,6 +281,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <Link
             to="/"
             aria-label="Eric's Dagster Component Registry home"
+            className="site-brand"
             style={{
               display: "flex",
               alignItems: "center",
@@ -308,8 +316,11 @@ export function Layout({ children }: { children: ReactNode }) {
               </span>
             </span>
           </Link>
-          <nav style={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <nav
+            className={navOpen ? "site-nav site-nav--open" : "site-nav"}
+            style={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}
+          >
+            <div className="site-nav-tools" style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <button
                 type="button"
                 onClick={() => openSearchPalette()}
@@ -328,13 +339,28 @@ export function Layout({ children }: { children: ReactNode }) {
                 title="Search catalog (⌘K)"
               >
                 <Search size={16} strokeWidth={2} aria-hidden />
-                <span>Search</span>
-                <span className="kbd" style={{ marginLeft: 2 }}>
+                <span className="site-search-label">Search</span>
+                <span className="kbd site-search-kbd" style={{ marginLeft: 2 }}>
                   ⌘K
                 </span>
               </button>
               <ThemeToggle />
+              <button
+                type="button"
+                className="site-nav-menu-btn"
+                onClick={() => setNavOpen((v) => !v)}
+                aria-expanded={navOpen}
+                aria-controls="site-nav-links"
+                aria-label={navOpen ? "Close menu" : "Open menu"}
+                title="Menu"
+              >
+                {navOpen ? <X size={18} strokeWidth={1.75} /> : <Menu size={18} strokeWidth={1.75} />}
+              </button>
             </div>
+            <div
+              id="site-nav-links"
+              className="site-nav-links"
+            >
             <Link
               to="/examples"
               style={{
@@ -420,6 +446,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 </a>
               );
             })}
+            </div>
           </nav>
         </div>
       </header>

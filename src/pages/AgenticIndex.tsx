@@ -214,7 +214,7 @@ export function AgenticIndex() {
             <p style={{ fontSize: 13, color: "var(--text-muted)", margin: "0 0 18px", maxWidth: 760, lineHeight: 1.5 }}>
               {s.description}
             </p>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 16 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(300px, 100%), 1fr))", gap: 16 }}>
               {s.items.map((c) => (
                 <ComponentCard key={componentId(c)} c={c} />
               ))}

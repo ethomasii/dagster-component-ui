@@ -84,7 +84,7 @@ export function GalleryPage() {
         </div>
       </PageHeroBand>
       <div style={{ maxWidth: 1200, margin: "0 auto", padding: "28px 24px 48px" }}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 16 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(320px, 100%), 1fr))", gap: 16 }}>
           {ITEMS.map((it) => {
             const p = it.promptN ? DCC_PROMPTS.find((x) => x.n === it.promptN) : undefined;
             return (
