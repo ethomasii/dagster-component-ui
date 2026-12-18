@@ -1,0 +1,110 @@
+{
+ "n": 52,
+ "title": "Receipts plus checkpoint: the trust layer",
+ "theme": "Learning from feedback (context receipts)",
+ "useCase": "Every retrieval leaves a receipt of exactly what the agent was given. Feedback and outcomes attach to receipts, so the knowledge base learns which chunks help and quarantines the ones that hurt.",
+ "summary": "The pipeline is a pgvector knowledge base built from ANALYTICS.CONTEXT.DOCS, and a daily Claude agent that has to pass Checkpoint before any answer is accepted. The agent's searches write receipts to Snowflake. Each checkpoint verdict from the S3 ledger is turned into an outcome on the receipts of that run, so rejected answers record a negative outcome on the context chunks they used.",
+ "diagramSvg": "<svg viewBox=\"0 0 2140 294\" width=\"2140\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M770,113 C800.0,113 800.0,113 828,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,113 C530.0,113 530.0,113 558,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,113 C665.0,113 665.0,113 828,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1580,147 C1610.0,147 1610.0,147 1638,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,181 C800.0,181 800.0,181 828,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1040,181 C1205.0,181 1205.0,147 1368,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1040,181 C1070.0,181 1070.0,147 1098,147\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,45 C1070.0,45 1070.0,147 1908,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,181 C530.0,181 530.0,181 558,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1310,147 C1340.0,147 1340.0,147 1368,147\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M770,113 C1340.0,113 1340.0,147 1908,147\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1850,147 C1880.0,147 1880.0,147 1908,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,113 288,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,181 288,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,181 C260.0,181 260.0,113 288,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,181 C260.0,181 260.0,181 288,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,249 C260.0,249 260.0,113 288,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,249 C260.0,249 260.0,181 288,181\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"560\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"109\" class=\"nm\">daily_answers</text><text x=\"572\" y=\"126\" class=\"tp\">AgenticPipeline</text></g><g class=\"node\"><rect x=\"830\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"109\" class=\"nm\">check on daily_answers</text><text x=\"842\" y=\"126\" class=\"tp\">Checkpoint</text></g><g class=\"node\"><rect x=\"290\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"109\" class=\"nm\">analytics_kb</text><text x=\"302\" y=\"126\" class=\"tp\">ContextEngineeringPipeline</text></g><g class=\"node\"><rect x=\"1370\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1382\" y=\"143\" class=\"nm\">checkpoint_rejection_rate</text><text x=\"1382\" y=\"160\" class=\"tp\">DatabaseQuery</text></g><g class=\"node\"><rect x=\"560\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"177\" class=\"nm\">checkpoint_verdict_rows</text><text x=\"572\" y=\"194\" class=\"tp\">DataframeFromFileList</text></g><g class=\"node\"><rect x=\"830\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"177\" class=\"nm\">checkpoint_verdicts_table</text><text x=\"842\" y=\"194\" class=\"tp\">DataframeToTable</text></g><g class=\"node demo\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">demo_sample_rows</text><text x=\"32\" y=\"58\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"1910\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1922\" y=\"143\" class=\"nm\">demo_site</text><text x=\"1922\" y=\"160\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"290\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"177\" class=\"nm\">checkpoint_ledger_files</text><text x=\"302\" y=\"194\" class=\"tp\">FileLister</text></g><g class=\"node\"><rect x=\"1100\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"143\" class=\"nm\">checkpoint_receipt_outcomes</text><text x=\"1112\" y=\"160\" class=\"tp\">ReceiptOutcomeIngestion</text></g><g class=\"node\"><rect x=\"1640\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1652\" y=\"143\" class=\"nm\">rejection_rate_slack</text><text x=\"1652\" y=\"160\" class=\"tp\">SlackMessageSend</text></g><g class=\"node\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">cron 0 5 * * *</text><text x=\"32\" y=\"126\" class=\"tp\">CronSchedule</text></g><g class=\"node\"><rect x=\"20\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"177\" class=\"nm\">cron 0 7 * * *</text><text x=\"32\" y=\"194\" class=\"tp\">CronSchedule</text></g><g class=\"node\"><rect x=\"20\" y=\"224\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"245\" class=\"nm\">cron 0 9 * * *</text><text x=\"32\" y=\"262\" class=\"tp\">CronSchedule</text></g></svg>",
+ "alsoInProject": [
+  "ContextReceiptStore",
+  "KnowledgeSearchServer",
+  "SnowflakeResource"
+ ],
+ "components": [
+  {
+   "name": "Snowflake Resource",
+   "why": "One Snowflake connection, shared by the KB source query and the receipt-outcome ingestion."
+  },
+  {
+   "name": "Context Receipt Store",
+   "why": "Receipts and outcomes live in Snowflake, so the agent run, the sensors and the KB rebuild all see the same rows."
+  },
+  {
+   "name": "Context Engineering Pipeline",
+   "why": "Builds the pgvector KB from the Snowflake docs. Its receipts block quarantines chunks that keep earning negative outcomes, which is where the learning happens."
+  },
+  {
+   "name": "Knowledge Search Server",
+   "why": "Gives the agent a search_knowledge tool. It records a receipt for every search, stamped with the Dagster run id."
+  },
+  {
+   "name": "Checkpoint",
+   "why": "The gate. An answer is accepted only if its submitted artifact passes verification, and a blocking check fails any agent run with no accepted artifact."
+  },
+  {
+   "name": "Agentic Pipeline",
+   "why": "The data-answering agent. It writes one generation receipt per run, and emits prompt version, model, token and cost metadata per step."
+  },
+  {
+   "name": "File Lister",
+   "why": "Lists the checkpoint ledger entries in S3. It lists metadata only, with no download."
+  },
+  {
+   "name": "Dataframe From File List",
+   "why": "Reads every ledger entry into one DataFrame of verdicts, one row per submitted artifact."
+  },
+  {
+   "name": "DataFrame to Table",
+   "why": "Lands the verdicts in Snowflake so SQL can join them to receipts by run id."
+  },
+  {
+   "name": "Receipt Outcome Ingestion",
+   "why": "Turns each checkpoint verdict into an outcome on the receipts of the same run: a rejection becomes thumbs_down, an acceptance becomes accepted."
+  },
+  {
+   "name": "Database Query",
+   "why": "Computes the daily checkpoint rejection rate and a 3-day average, which is the number to watch over the two weeks."
+  },
+  {
+   "name": "Slack Message Send",
+   "why": "Posts the rejection-rate table to Slack each morning. It is a dry run until you set the real channel ID."
+  },
+  {
+   "name": "CronSchedule",
+   "why": "Three daily steps in order: rebuild the KB at 05:00 (applying yesterday's quarantines), run the agent at 07:00, ingest verdicts and report at 09:00."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_SQLALCHEMY_URL",
+   "why": "Docs source, receipt store, metric reproduction and verdict tables. Also set SNOWFLAKE_ACCOUNT, SNOWFLAKE_USER and SNOWFLAKE_PASSWORD for the resource."
+  },
+  {
+   "service": "AWS S3",
+   "envVar": "AWS_ACCESS_KEY_ID",
+   "why": "Checkpoint ledger at s3://dcc-checkpoint-ledger/answers (also AWS_SECRET_ACCESS_KEY)."
+  },
+  {
+   "service": "Postgres with pgvector",
+   "envVar": "PGVECTOR_URL",
+   "why": "Vector store for the knowledge base. Use a hosted database, because Serverless runs lose local files."
+  },
+  {
+   "service": "OpenAI",
+   "envVar": "OPENAI_API_KEY",
+   "why": "text-embedding-3-small embeddings for indexing and search."
+  },
+  {
+   "service": "Anthropic",
+   "envVar": "ANTHROPIC_API_KEY",
+   "why": "Claude answers the daily question."
+  },
+  {
+   "service": "Slack app",
+   "envVar": "SLACK_BOT_TOKEN",
+   "why": "Posts the daily rejection-rate report. The bot needs chat:write and must be invited to the channel."
+  }
+ ],
+ "assumptions": [
+  "Placeholders to replace: Slack channel `C0123ABCDEF` (the ID is at the bottom of the channel details; then set `dry_run: false`), warehouse `COMPUTE_WH`, `partition_start` (use your go-live date), and the metric table. I assumed `ANALYTICS.MARTS.DAILY_REVENUE(order_date, revenue)` and a definition file named `metrics/daily_revenue.sql` inside your docs.",
+  "I could not see the Checkpoint ledger's exact file layout. I assumed flat JSON/JSONL entries with `run_id`, `artifact_id`, `flavor` and `created_at`, and no non-entry files under `answers/`. Open one object in `s3://dcc-checkpoint-ledger/answers/` and adjust the two Snowflake queries (outcome ingestion and rejection rate) if the names differ. `SNOWFLAKE_SQLALCHEMY_URL` should default to `ANALYTICS.CONTEXT`, because the verdicts table is created there, and needs `snowflake-sqlalchemy` installed.",
+  "LLM logging: the agent step emits prompt version and hash (`version: v1`, bump it when you edit the prompt), cost, tokens and LLM calls as asset metadata, plus the model. I set `judge_enabled: false` because Checkpoint's judge LLM calls don't log tokens or cost as metadata; rejections come from the 5 deterministic verifiers (number reproduction, definition file match, and so on). Embeddings are not an LLM step.",
+  "How the loop learns: rejections write `thumbs_down` and acceptances write `accepted` on the receipts of the same run. The 05:00 rebuild flags chunks whose 14-day mean outcome is below -0.3. A rejection only reaches the KB after the next 09:00 ingestion and 05:00 rebuild, so improvement lags by about a day. `mode: flag` is used because pgvector doesn't support exclude.",
+  "One question per day (one partition) gives a noisy 0/1 daily rate, so use the 3-day average column. Backfill the last 14 daily partitions or add more questions per day for a fair read. Checkpoint itself is automated, so there is no human approval step; I left one out rather than invent a reviewer.",
+  "Written from schemas and READMEs, without running it. Step field names in `tool_use_loop` (`mcp_servers`, `required_tool_calls`, `max_iterations`) and `write_vector_store` come from README wording, not the full per-op JSON schema. Run `dg check defs` and, if it complains, `agentic_pipeline_authoring_tools.validate_pipeline`. Then confirm `search_knowledge` returns chunk text (the search server's `text_metadata_key`) before trusting the first scores."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/52-receipts-plus-checkpoint-the-trust-layer/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/52-receipts-plus-checkpoint-the-trust-layer/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/MBZETkwTIcp_8AmvDnTOtQ"
+}

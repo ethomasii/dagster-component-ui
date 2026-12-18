@@ -1,0 +1,52 @@
+{
+ "n": 47,
+ "title": "Learn from real customer outcomes, not just thumbs",
+ "theme": "Learning from feedback (context receipts)",
+ "useCase": "Every retrieval leaves a receipt of exactly what the agent was given. Feedback and outcomes attach to receipts, so the knowledge base learns which chunks help and quarantines the ones that hurt.",
+ "summary": "Two `receipt_outcome_ingestion` instances read Zendesk through the Zendesk API. One turns CSAT into outcomes (4-5 positive, 1-2 negative). The other turns reopens into negative outcomes.",
+ "diagramSvg": "<svg viewBox=\"0 0 790 226\" width=\"790\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge demo\" d=\"M230,45 C395.0,45 395.0,113 558,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,113 288,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,181 C260.0,181 260.0,113 288,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M500,113 C530.0,113 530.0,113 558,113\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"290\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"109\" class=\"nm\">low_csat_source_documents</text><text x=\"302\" y=\"126\" class=\"tp\">DatabaseQuery</text></g><g class=\"node demo\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">demo_sample_rows</text><text x=\"32\" y=\"58\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"560\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"109\" class=\"nm\">demo_site</text><text x=\"572\" y=\"126\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">zendesk_csat_outcomes</text><text x=\"32\" y=\"126\" class=\"tp\">ReceiptOutcomeIngestion</text></g><g class=\"node\"><rect x=\"20\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"177\" class=\"nm\">zendesk_reopen_outcomes</text><text x=\"32\" y=\"194\" class=\"tp\">ReceiptOutcomeIngestion</text></g></svg>",
+ "alsoInProject": [
+  "ContextReceiptStore"
+ ],
+ "components": [
+  {
+   "name": "Context Receipt Store",
+   "why": "Shared Snowflake-backed receipt store that the ingestion assets write outcomes into, and the drafting pipeline writes receipts into."
+  },
+  {
+   "name": "Receipt Outcome Ingestion",
+   "why": "Incremental, idempotent Zendesk CSAT ingestion: 4-5 maps to positive, 1-2 to negative, 3 is neutral, unanswered surveys are skipped."
+  },
+  {
+   "name": "Receipt Outcome Ingestion",
+   "why": "Second instance records a negative 'reopened' outcome for AI-drafted tickets that were reopened, with a deterministic outcome_ref so reruns never double-count."
+  },
+  {
+   "name": "Database Query",
+   "why": "Ranks source documents by mean outcome in the Snowflake receipt tables, with lowest-CSAT documents first."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Zendesk",
+   "envVar": "ZENDESK_BASIC_AUTH",
+   "why": "Search API access. The env var holds 'Basic <base64 email/token:api_key>'."
+  },
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_PASSWORD",
+   "why": "Receipt store backend and the document-ranking query."
+  }
+ ],
+ "assumptions": [
+  "The drafting pipeline records a receipt for each AI reply and writes its id into the Zendesk ticket's `external_id`. Without that, outcomes can't be matched (the component does no fuzzy matching) and rows count as unknown receipts.",
+  "A Zendesk trigger tags reopened AI-drafted tickets `ai_reply_reopened`. The search query for reopens depends on that tag, so change it if you use another one.",
+  "The CSAT mapping is 4-5 to +1 and 1-2 to -1. Zendesk's search API only exposes good/bad ratings, so a 3 is never ingested. For true 1-5 scores, point the source at your CSAT export and use `scale: {min: 1, max: 5}` with `skip_values` set for 3.",
+  "Idempotency comes from `outcome_ref: id`. Re-reads supersede earlier outcomes for the same ticket, and the cursor lives in the asset's own metadata, so reruns never double-count.",
+  "Placeholders to replace: the Zendesk subdomain, the Snowflake warehouse, database and role names, and the receipt table names `ctx_receipt_items` and `ctx_receipt_outcomes`. Check the real table names in your Snowflake receipt schema after the first receipt write, and set `SNOWFLAKE_SQLALCHEMY_URL` to a `snowflake://...` URL.",
+  "LLM metadata logging (prompt version, model, tokens, cost) and any human approval step belong in the drafting pipeline, which this scaffold doesn't cover. Slack alerts and S3 are not used here."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/47-learn-from-real-customer-outcomes-not-just-thumbs/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/47-learn-from-real-customer-outcomes-not-just-thumbs/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/1MvODhlc4kBUXmLAPlgU1A"
+}

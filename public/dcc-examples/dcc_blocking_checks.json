@@ -1,0 +1,70 @@
+{
+ "n": 28,
+ "title": "Checks that block downstream agents",
+ "theme": "Lineage and recovery for agent decisions",
+ "useCase": "When a source turns out stale or wrong, find which agent outputs used it, reprocess only those, and resume failed runs without paying for the finished steps again.",
+ "summary": "raw_orders is a daily-partitioned Snowflake read with three blocking ERROR-severity checks (non-null order_id, amount 0–100,000, row count within 30% of the prior 7-day average). order_risk_agent only runs once every blocking check on its partition passes, and runs by itself after the data is fixed. Failures post to #data-incidents with the failing check, and a follow-up message adds sample rows.",
+ "diagramSvg": "<svg viewBox=\"0 0 1060 226\" width=\"1060\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M500,113 C530.0,113 530.0,79 558,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,113 C530.0,113 530.0,147 558,147\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,45 C530.0,45 530.0,113 828,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M770,79 C800.0,79 800.0,113 828,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M770,79 C800.0,79 800.0,113 828,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M770,147 C800.0,147 800.0,113 828,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,113 288,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,181 C260.0,181 260.0,113 288,113\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"290\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"109\" class=\"nm\">raw_orders</text><text x=\"302\" y=\"126\" class=\"tp\">DatabaseQuery</text></g><g class=\"node demo\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">demo_blocking_checks_sample</text><text x=\"32\" y=\"58\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"830\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"109\" class=\"nm\">demo_blocking_checks_site</text><text x=\"842\" y=\"126\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"560\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"75\" class=\"nm\">order_risk_agent</text><text x=\"572\" y=\"92\" class=\"tp\">LitellmBatchCompletion</text></g><g class=\"node\"><rect x=\"560\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"143\" class=\"nm\">raw_orders_failing_samples</text><text x=\"572\" y=\"160\" class=\"tp\">PythonAsset</text></g><g class=\"node\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">cron 0 6 * * *</text><text x=\"32\" y=\"126\" class=\"tp\">CronSchedule</text></g><g class=\"node\"><rect x=\"20\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"177\" class=\"nm\">raw_orders_failing_samples_…</text><text x=\"32\" y=\"194\" class=\"tp\">EventAutomation</text></g></svg>",
+ "alsoInProject": [
+  "EnhancedDataQualityChecks",
+  "FailureAlertSensor"
+ ],
+ "components": [
+  {
+   "name": "Database Query",
+   "why": "Defines raw_orders as a daily-partitioned Snowflake read, including the warehouse-computed 7-day average row count the volume check uses."
+  },
+  {
+   "name": "Enhanced Data Quality Checks",
+   "why": "Three blocking, ERROR-severity, per-partition checks on raw_orders; only ERROR-severity blocking checks make Dagster skip downstream assets."
+  },
+  {
+   "name": "Litellm Batch Completion",
+   "why": "order_risk_agent scores each order per partition and logs llm/model, prompt_version, tokens and cost as metadata. Its automation condition waits for blocking checks, then runs on its own."
+  },
+  {
+   "name": "CronSchedule",
+   "why": "Loads yesterday's raw_orders partition at 06:00 UTC, with its checks running in the same run. The agent is excluded from this job and starts only through its automation condition."
+  },
+  {
+   "name": "Failure Alert Sensor",
+   "why": "Posts the failing check to #data-incidents via its webhook and sends a recovery notice when it passes."
+  },
+  {
+   "name": "Event Automation",
+   "why": "When any raw_orders check fails, it materializes the sample-rows asset, throttled to once per 15 minutes."
+  },
+  {
+   "name": "Python Asset",
+   "why": "Possible component gap: posts sample offending rows and the 7-day row counts to Slack, because no alert component includes sample rows."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_DATABASE_URL",
+   "why": "Orders source; a snowflake-sqlalchemy URL"
+  },
+  {
+   "service": "Anthropic",
+   "envVar": "ANTHROPIC_API_KEY",
+   "why": "order_risk_agent LLM scoring"
+  },
+  {
+   "service": "Slack app",
+   "envVar": "SLACK_DATA_INCIDENTS_WEBHOOK_URL",
+   "why": "Incoming webhook bound to #data-incidents"
+  }
+ ],
+ "assumptions": [
+  "Orders live in ANALYTICS.RAW.ORDERS with columns order_id, customer_id, order_date, amount, currency, status, ship_country, payment_method. Change the table and columns to match yours.",
+  "Daily UTC partitions start 2026-11-01. The schedule runs at 06:00 UTC for the previous day. If you change the start, change it in raw_orders, the checks, order_risk_agent and the schedule together.",
+  "A custom_dataframe_check does the 7-day volume check because percent_delta's max_delta was ignored in the walkthrough's test. The 7-day average is computed in Snowflake.",
+  "Only ERROR-severity blocking checks stop downstream assets, so all three checks are ERROR. order_risk_agent runs through eager() AND all_deps_blocking_checks_passed(). The automation condition sensor must be on, and eager() only acts on the latest partition. Fixed older partitions need a backfill.",
+  "An incoming webhook for #data-incidents avoids needing the channel ID. The sample-rows asset assumes the failed partition is yesterday (UTC), and one incident sends two Slack messages.",
+  "order_risk_agent uses anthropic/claude-sonnet-5-5 with prompt_version order-risk-v1. The component logs llm/model, prompt_version, tokens and cost_usd as asset metadata itself."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/28-checks-that-block-downstream-agents/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/28-checks-that-block-downstream-agents/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/ahRTUk7m1mapABuaAM-l8A"
+}

@@ -1,0 +1,113 @@
+{
+ "n": 18,
+ "title": "Incremental entity resolution",
+ "theme": "Running AI in production",
+ "useCase": "What changes when AI runs every day: partitions and backfills, swapping a model safely, cost caps, human approval in the middle of a backfill, and evaluations stored as data.",
+ "summary": "A daily, incremental entity-resolution pipeline on Snowflake. Salesforce, Stripe and Zendesk land through dlt, then SQL applies the email and domain+name rules. Claude Haiku scores the fuzzy leftovers, SQL applies the 0.95 and 0.75 thresholds, and a Slack approval gate guards both the review band and merge reversals.",
+ "diagramSvg": "<svg viewBox=\"0 0 3220 362\" width=\"3220\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M1580,147 C1610.0,147 1610.0,181 1638,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1310,147 C1340.0,147 1340.0,147 1368,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M2660,181 C2690.0,181 2690.0,181 2718,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1310,215 C1340.0,215 1340.0,215 1368,215\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1040,147 C1070.0,147 1070.0,147 1098,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M2390,181 C2420.0,181 2420.0,181 2448,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1040,215 C1070.0,215 1070.0,215 1098,215\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1850,181 C1880.0,181 1880.0,181 1908,181\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,79 C1610.0,79 1610.0,181 2988,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,113 C530.0,113 530.0,181 558,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,181 C800.0,181 800.0,147 828,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,181 C800.0,181 800.0,215 828,215\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,181 C1340.0,181 1340.0,181 1908,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M2120,181 C2150.0,181 2150.0,181 2178,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,249 C530.0,249 530.0,181 558,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,317 C530.0,317 530.0,181 558,181\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M500,45 C1745.0,45 1745.0,181 2988,181\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M500,181 C1745.0,181 1745.0,181 2988,181\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M2930,181 C2960.0,181 2960.0,181 2988,181\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1580,215 C2285.0,215 2285.0,181 2988,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,147 C260.0,147 260.0,45 288,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,147 C260.0,147 260.0,113 288,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,147 C260.0,147 260.0,181 288,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,147 C260.0,147 260.0,249 288,249\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,147 C260.0,147 260.0,317 288,317\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,215 C260.0,215 260.0,45 288,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,215 C260.0,215 260.0,113 288,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,215 C260.0,215 260.0,181 288,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,215 C260.0,215 260.0,249 288,249\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,215 C260.0,215 260.0,317 288,317\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,283 C260.0,283 260.0,45 288,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,283 C260.0,283 260.0,113 288,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,283 C260.0,283 260.0,181 288,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,283 C260.0,283 260.0,249 288,249\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,283 C260.0,283 260.0,317 288,317\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"1370\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1382\" y=\"143\" class=\"nm\">er_fuzzy_scores</text><text x=\"1382\" y=\"160\" class=\"tp\">AgentResultToDataFrame</text></g><g class=\"node\"><rect x=\"1100\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"143\" class=\"nm\">er_fuzzy</text><text x=\"1112\" y=\"160\" class=\"tp\">AgenticPipeline</text></g><g class=\"node\"><rect x=\"2450\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"2462\" y=\"177\" class=\"nm\">er_review</text><text x=\"2462\" y=\"194\" class=\"tp\">AgenticPipeline</text></g><g class=\"node\"><rect x=\"1100\" y=\"190\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"211\" class=\"nm\">er_unmerge</text><text x=\"1112\" y=\"228\" class=\"tp\">AgenticPipeline</text></g><g class=\"node\"><rect x=\"290\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"41\" class=\"nm\">er_approval_audit</text><text x=\"302\" y=\"58\" class=\"tp\">ApprovalAuditAsset</text></g><g class=\"node\"><rect x=\"830\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"143\" class=\"nm\">er_fuzzy_candidates</text><text x=\"842\" y=\"160\" class=\"tp\">DatabaseQuery</text></g><g class=\"node\"><rect x=\"2180\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"2192\" y=\"177\" class=\"nm\">er_review_queue</text><text x=\"2192\" y=\"194\" class=\"tp\">DatabaseQuery</text></g><g class=\"node\"><rect x=\"830\" y=\"190\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"211\" class=\"nm\">er_pending_reversals</text><text x=\"842\" y=\"228\" class=\"tp\">DatabaseQuery</text></g><g class=\"node\"><rect x=\"1640\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1652\" y=\"177\" class=\"nm\">er_fuzzy_scores_sink</text><text x=\"1652\" y=\"194\" class=\"tp\">DataframeToSnowflake</text></g><g class=\"node demo\"><rect x=\"20\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"75\" class=\"nm\">demo_sample_rows</text><text x=\"32\" y=\"92\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"2990\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"3002\" y=\"177\" class=\"nm\">demo_site</text><text x=\"3002\" y=\"194\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"290\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"109\" class=\"nm\">salesforce_customers</text><text x=\"302\" y=\"126\" class=\"tp\">SalesforceIngestion</text></g><g class=\"node\"><rect x=\"290\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"177\" class=\"nm\">er_slack_gate</text><text x=\"302\" y=\"194\" class=\"tp\">SlackApprovalGate</text></g><g class=\"node\"><rect x=\"560\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"177\" class=\"nm\">er_stage_and_match</text><text x=\"572\" y=\"194\" class=\"tp\">SnowflakeSqlAsset</text></g><g class=\"node\"><rect x=\"1910\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1922\" y=\"177\" class=\"nm\">er_decide_and_apply</text><text x=\"1922\" y=\"194\" class=\"tp\">SnowflakeSqlAsset</text></g><g class=\"node\"><rect x=\"2720\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"2732\" y=\"177\" class=\"nm\">er_apply_reviewed</text><text x=\"2732\" y=\"194\" class=\"tp\">SnowflakeSqlAsset</text></g><g class=\"node\"><rect x=\"1370\" y=\"190\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1382\" y=\"211\" class=\"nm\">er_reverse_merges</text><text x=\"1382\" y=\"228\" class=\"tp\">SnowflakeSqlAsset</text></g><g class=\"node\"><rect x=\"290\" y=\"224\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"245\" class=\"nm\">stripe_customers</text><text x=\"302\" y=\"262\" class=\"tp\">StripeIngestion</text></g><g class=\"node\"><rect x=\"290\" y=\"292\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"313\" class=\"nm\">zendesk_customers</text><text x=\"302\" y=\"330\" class=\"tp\">ZendeskIngestion</text></g><g class=\"node\"><rect x=\"20\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"143\" class=\"nm\">er_review_approved</text><text x=\"32\" y=\"160\" class=\"tp\">AssetToJobTriggerSensor</text></g><g class=\"node\"><rect x=\"20\" y=\"190\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"211\" class=\"nm\">er_unmerge_approved</text><text x=\"32\" y=\"228\" class=\"tp\">AssetToJobTriggerSensor</text></g><g class=\"node\"><rect x=\"20\" y=\"258\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"279\" class=\"nm\">cron 0 6 * * *</text><text x=\"32\" y=\"296\" class=\"tp\">CronSchedule</text></g></svg>",
+ "alsoInProject": [
+  "AssetJob"
+ ],
+ "components": [
+  {
+   "name": "Salesforce Ingestion",
+   "why": "Incremental Contact load (SystemModstamp cursor, merge) straight into Snowflake via dlt."
+  },
+  {
+   "name": "Stripe Ingestion",
+   "why": "Incremental Stripe customers into the same Snowflake schema."
+  },
+  {
+   "name": "Zendesk Ingestion",
+   "why": "Merge-loads Zendesk end users, the third customer source."
+  },
+  {
+   "name": "Snowflake SQL Asset",
+   "why": "Holds all SQL: state tables, deterministic rules, blocking, thresholds, merge/reverse procedures. Four instances, state accumulates in tables."
+  },
+  {
+   "name": "Database Query",
+   "why": "Reads fuzzy candidates (LLM input), the review queue and pending reversals into DataFrames."
+  },
+  {
+   "name": "Agentic Pipeline",
+   "why": "One Claude call per unresolved record (prompt version, model, tokens, cost logged per step), plus park-mode approval gates for review and unmerge."
+  },
+  {
+   "name": "Agent Result to DataFrame",
+   "why": "Explodes the per-record LLM results into rows stamped with run id, prompt version and model."
+  },
+  {
+   "name": "DataFrame to Snowflake",
+   "why": "Appends every LLM score to FUZZY_MATCH_SCORES, an immutable record of what the model said."
+  },
+  {
+   "name": "Slack Approval Gate",
+   "why": "One watcher posts both parked gates to Slack and writes the approval token on an allowlisted reaction."
+  },
+  {
+   "name": "Approval Audit Asset",
+   "why": "Hourly who/when/why audit of every review and unmerge decision from the approval tokens."
+  },
+  {
+   "name": "AssetJob",
+   "why": "Jobs that apply approved review pairs and approved reversals."
+  },
+  {
+   "name": "Asset To Job Trigger Sensor",
+   "why": "Starts the apply job as soon as a gate asset materializes after approval."
+  },
+  {
+   "name": "CronSchedule",
+   "why": "Runs ingest, match, decide and the review gate daily."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Salesforce",
+   "envVar": "SALESFORCE_PASSWORD",
+   "why": "Contact ingestion (also SALESFORCE_USERNAME and SALESFORCE_SECURITY_TOKEN)"
+  },
+  {
+   "service": "Stripe",
+   "envVar": "STRIPE_API_KEY",
+   "why": "Customer ingestion"
+  },
+  {
+   "service": "Zendesk",
+   "envVar": "ZENDESK_API_TOKEN",
+   "why": "User ingestion (also ZENDESK_SUBDOMAIN and ZENDESK_EMAIL)"
+  },
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_PASSWORD",
+   "why": "Warehouse for landing, state, the golden table and merge history"
+  },
+  {
+   "service": "Anthropic",
+   "envVar": "ANTHROPIC_API_KEY",
+   "why": "Claude Haiku fuzzy matching"
+  },
+  {
+   "service": "Slack app",
+   "envVar": "SLACK_BOT_TOKEN",
+   "why": "Review and unmerge approval gate"
+  },
+  {
+   "service": "AWS S3",
+   "envVar": "AWS_ACCESS_KEY_ID",
+   "why": "Approval tokens and park checkpoints (also AWS_SECRET_ACCESS_KEY and AWS_DEFAULT_REGION)"
+  }
+ ],
+ "assumptions": [
+  "Fill in before running: __ASK_SLACK_CHANNEL_ID__ (review channel ID, at the bottom of the channel details); __ASK_SLACK_APPROVER_USER_ID__ (Slack user ID of an approver, from their profile); __ASK_S3_ER_APPROVAL_DIR__ (e.g. an s3:// prefix for approval tokens); __ASK_S3_ER_CHECKPOINT_DIR__ (an s3:// prefix for parked-run checkpoints).",
+  "Rules: email exact = 1.0, and corporate domain + exact name = 0.97, both auto-merge; free-mail domains never match on domain. Fuzzy blocking uses country plus postal code, domain or SOUNDEX, and keeps the top 3 by Jaro-Winkler. Thresholds sit in SQL: >0.95 auto_merge, 0.75-0.95 review, otherwise unmatched. Unreviewed pairs expire to unmatched after 14 days.",
+  "State accumulates: a source record is staged once, via an anti-join on PROCESSED_SOURCE_RECORDS. Later edits to a processed record are not re-matched. Merges only fill empty golden fields (COALESCE), and MERGE_HISTORY keeps a before-image. A reversal restores it only if that merge is the latest active merge on the golden record. Otherwise it just unlinks the xref.",
+  "Review and unmerge approvals are batch-level (one Slack reaction covers the whole queue, and a reject leaves pairs pending). To reverse a merge, insert (merge_id, requested_by, reason) into MERGE_REVERSAL_REQUESTS, then materialize er_unmerge_gate. Both gates are park-mode, so the run ends at the gate and a sensor resumes it. The empty-queue case is unverified.",
+  "Unverified guesses, to check when `dg check defs` runs: agentic_pipeline `source.asset_key`, the map step's `{item}` placeholder, and the exploded column names ITEM_SOURCE, ITEM_SOURCE_ID, TEXT, RUN_ID, MATERIALIZED_AT. Also assumed: dlt raw columns are uppercase unquoted (the Salesforce field list is first_name, last_name, mailing_*, and Stripe uses address__*), and the golden table has golden_id, email, domain, full_name, address, city, postal_code, country. The validated reference YAML is in the linked walkthrough.",
+  "Env vars: SNOWFLAKE_DLT_CREDENTIALS (dlt URL, database ANALYTICS), SNOWFLAKE_SQLALCHEMY_URL, SNOWFLAKE_ACCOUNT/USER/PASSWORD/WAREHOUSE/ROLE, SALESFORCE_*, STRIPE_API_KEY, ZENDESK_*, ANTHROPIC_API_KEY, SLACK_BOT_TOKEN, AWS_*. The LLM step has a $25 and 5000-call budget per run. Slack approvals poll reactions, so no public webhook is needed."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/18-incremental-entity-resolution/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/18-incremental-entity-resolution/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/IhQ0OEnx_8ykh9RFFsjICA"
+}

@@ -1,0 +1,86 @@
+{
+ "n": 33,
+ "title": "High-volume, per-event branching",
+ "theme": "Real-time and conversational",
+ "useCase": "Agents that answer within seconds of an event or keep a conversation going, with Dagster recording what each step did.",
+ "summary": "Webhook events land in a JSONL inbox, and a sensor launches one run per event in a new `fast_lane` code location. gpt-4o-mini classifies each event as low, medium or high. Medium posts to Slack; high waits for an approval token, then opens a PagerDuty incident.",
+ "diagramSvg": "<svg viewBox=\"0 0 1870 226\" width=\"1870\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M770,113 C800.0,113 800.0,79 828,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,113 C800.0,113 800.0,147 828,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,79 C530.0,79 530.0,113 558,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M500,79 C1070.0,79 1070.0,113 1638,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,45 C935.0,45 935.0,113 1638,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1040,79 C1070.0,79 1070.0,147 1098,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1040,147 C1070.0,147 1070.0,79 1098,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1310,79 C1340.0,79 1340.0,113 1368,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1580,113 C1610.0,113 1610.0,113 1638,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M500,147 C1070.0,147 1070.0,113 1638,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1310,147 C1475.0,147 1475.0,113 1638,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,79 288,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,147 288,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,181 C260.0,181 260.0,79 288,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,181 C260.0,181 260.0,147 288,147\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"560\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"109\" class=\"nm\">risk_row</text><text x=\"572\" y=\"126\" class=\"tp\">AgentResultToDataFrame</text></g><g class=\"node\"><rect x=\"290\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"75\" class=\"nm\">risk</text><text x=\"302\" y=\"92\" class=\"tp\">AgenticPipeline</text></g><g class=\"node demo\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">demo_per_event_branching_sa…</text><text x=\"32\" y=\"58\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"1640\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1652\" y=\"109\" class=\"nm\">demo_per_event_branching_si…</text><text x=\"1652\" y=\"126\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"830\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"75\" class=\"nm\">risk_medium</text><text x=\"842\" y=\"92\" class=\"tp\">Filter</text></g><g class=\"node\"><rect x=\"830\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"143\" class=\"nm\">risk_high</text><text x=\"842\" y=\"160\" class=\"tp\">Filter</text></g><g class=\"node\"><rect x=\"1100\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"75\" class=\"nm\">high_approval_gate</text><text x=\"1112\" y=\"92\" class=\"tp\">HumanApprovalGate</text></g><g class=\"node\"><rect x=\"1370\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1382\" y=\"109\" class=\"nm\">high_pagerduty_incident</text><text x=\"1382\" y=\"126\" class=\"tp\">PagerDutyIncidentUpsert</text></g><g class=\"node\"><rect x=\"290\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"143\" class=\"nm\">fast_lane_load_test_report</text><text x=\"302\" y=\"160\" class=\"tp\">PythonAsset</text></g><g class=\"node\"><rect x=\"1100\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"143\" class=\"nm\">medium_slack_alert</text><text x=\"1112\" y=\"160\" class=\"tp\">SlackMessageSend</text></g><g class=\"node\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">fast_lane_approval_watcher</text><text x=\"32\" y=\"126\" class=\"tp\">FilesystemMonitorSensor</text></g><g class=\"node\"><rect x=\"20\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"177\" class=\"nm\">fast_lane_webhook_sensor</text><text x=\"32\" y=\"194\" class=\"tp\">WebhookInboxSensor</text></g></svg>",
+ "alsoInProject": [
+  "AssetJob",
+  "PagerDutyResource"
+ ],
+ "components": [
+  {
+   "name": "Webhook Inbox Sensor",
+   "why": "Polls the receiver's JSONL inbox and launches one run per event, registering each event_id as a dynamic partition."
+  },
+  {
+   "name": "Agentic Pipeline",
+   "why": "One LLM step classifies each event's risk; cost, tokens and prompt version/hash are logged as asset metadata automatically."
+  },
+  {
+   "name": "Agent Result to DataFrame",
+   "why": "Turns the classification dict into a one-row DataFrame (label in `text`, event id in `partition_key`) for the routing filters."
+  },
+  {
+   "name": "Filter",
+   "why": "Deterministic routing: keep the row only on its branch (medium or high). Low-risk rows are kept in `risk_row` and logged only."
+  },
+  {
+   "name": "Slack Message Send",
+   "why": "Posts one message per medium-risk event; an empty frame for other risks sends nothing."
+  },
+  {
+   "name": "Human Approval Gate",
+   "why": "Dagster-native human-in-the-loop step: stays pending until `<event_id>.json` with approved:true lands, then passes the high-risk row through."
+  },
+  {
+   "name": "Filesystem Monitor",
+   "why": "Watches the approval directory; a new token launches the approval job for that event's partition."
+  },
+  {
+   "name": "PagerDuty Resource",
+   "why": "Registers PagerDuty credentials from env vars for the incident sink."
+  },
+  {
+   "name": "PagerDuty Incident Upsert",
+   "why": "Creates the incident for an approved high-risk event; incident_key = event id makes retries idempotent."
+  },
+  {
+   "name": "AssetJob",
+   "why": "Defines the per-event job the sensor launches, and the approval job that runs the gate plus PagerDuty once a token arrives."
+  },
+  {
+   "name": "Python Asset",
+   "why": "Load test: fires 500 events over 300s through the inbox, waits for runs to drain, and reports throughput, median latency, failures and peak/avg code-server RSS."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "OpenAI",
+   "envVar": "OPENAI_API_KEY",
+   "why": "gpt-4o-mini risk classification"
+  },
+  {
+   "service": "Slack app",
+   "envVar": "SLACK_BOT_TOKEN",
+   "why": "medium-risk alerts (chat:write; invite the bot to the channel)"
+  },
+  {
+   "service": "PagerDuty",
+   "envVar": "PAGERDUTY_API_KEY",
+   "why": "incident creation for approved high-risk events"
+  }
+ ],
+ "assumptions": [
+  "Receiver: a small external process (not a Dagster component) must write `/tmp/fast_lane/events/<event_id>.json` and append the same JSON line, with an `event_id` field, to `/tmp/fast_lane/inbox.jsonl`. The load-test asset plays that role itself. Local paths only; a Dagster+ Serverless deploy would need S3 or a hosted store instead.",
+  "Your Slack channel answer was blank and had no default, so medium alerts read `SLACK_ALERT_CHANNEL_ID`. The PagerDuty service ID comes from `PAGERDUTY_SERVICE_ID` and the From email from `PAGERDUTY_FROM_EMAIL`. Slack uses `SLACK_BOT_TOKEN`; PagerDuty uses `PAGERDUTY_API_KEY`. Set all of these before running.",
+  "Routing: low = order placed, medium = order cancelled, high = payment failed; the LLM returns one word and `risk_row` holds it. Low events are logged only, via the `risk_classify` asset metadata. The approval gate always materializes, so non-high events show a pending WARN check, not a failure. PagerDuty fires only after `/tmp/fast_lane/approvals/<event_id>.json` with `approved: true` is written, which launches `high_risk_approved_job`.",
+  "In-process, non-isolated runs can't be set from YAML: AssetJob has no executor field. Add a one-line Python `dg.Definitions(executor=dg.in_process_executor)` in the fast_lane project. This scaffold does not set it. Dagster's default run launcher still starts a process per run unless you also configure it.",
+  "Load test: needs `dg dev` running (sensor daemon), `DAGSTER_HOME` set, and `psutil` installed. Run `risk` assets are LLM-bound, so throughput will mostly reflect OpenAI latency and rate limits. Memory is the summed RSS of `dagster api grpc` / code-server processes, sampled every 2s. The asset prints a JSON report; no results are reported here.",
+  "LLM audit trail comes from agentic_pipeline built-ins: `agentic_prompt_version` (v1) and hash, `agentic_step_tokens`, `agentic_step_cost_usd`, and model metadata. Two risks: the filters match `text == \"medium\"/\"high\"` exactly, and Filter's schema lists no `dynamic` partition type, so check with `dg check defs`. Snowflake and S3 are not used in this flow."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/33-high-volume-per-event-branching/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/33-high-volume-per-event-branching/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/Scs5FUBgPdoS78aPrTSaUg"
+}

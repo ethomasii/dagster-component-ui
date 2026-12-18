@@ -1,0 +1,59 @@
+{
+ "n": 14,
+ "title": "SQL generation with guardrails",
+ "theme": "Agents grounded in your data and tools",
+ "useCase": "Answers and decisions that use your own documents, warehouse tables and tools, with citations, guardrails and approvals, instead of a model's memory.",
+ "summary": "The pipeline reads pending questions from analytics.questions and has Claude write SQL against the ANALYTICS schema only. Each query gets a static guard and an EXPLAIN-based credit estimate. Queries over 5 credits wait for a Slack approval.",
+ "diagramSvg": "<svg viewBox=\"0 0 1600 226\" width=\"1600\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M230,79 C260.0,79 260.0,113 288,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1040,79 C1070.0,79 1070.0,113 1098,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1040,147 C1070.0,147 1070.0,45 1098,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1040,147 C1070.0,147 1070.0,181 1098,181\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,147 C800.0,147 800.0,113 1368,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,113 C530.0,113 530.0,45 558,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,113 C530.0,113 530.0,113 558,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,113 C530.0,113 530.0,181 558,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,45 C935.0,45 935.0,45 1098,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,113 C800.0,113 800.0,79 828,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,181 C800.0,181 800.0,147 828,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,181 C935.0,181 935.0,45 1098,45\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1040,79 C1205.0,79 1205.0,113 1368,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1310,45 C1340.0,45 1340.0,113 1368,113\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"20\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"75\" class=\"nm\">sqlq</text><text x=\"32\" y=\"92\" class=\"tp\">AgenticPipeline</text></g><g class=\"node\"><rect x=\"830\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"75\" class=\"nm\">store_results</text><text x=\"842\" y=\"92\" class=\"tp\">DataframeToSnowflake</text></g><g class=\"node\"><rect x=\"830\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"143\" class=\"nm\">store_approved_results</text><text x=\"842\" y=\"160\" class=\"tp\">DataframeToSnowflake</text></g><g class=\"node demo\"><rect x=\"20\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"143\" class=\"nm\">demo_sample_rows</text><text x=\"32\" y=\"160\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"1370\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1382\" y=\"109\" class=\"nm\">demo_site</text><text x=\"1382\" y=\"126\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"290\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"109\" class=\"nm\">sql_estimates</text><text x=\"302\" y=\"126\" class=\"tp\">PythonAsset</text></g><g class=\"node\"><rect x=\"560\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"41\" class=\"nm\">approval_request</text><text x=\"572\" y=\"58\" class=\"tp\">PythonAsset</text></g><g class=\"node\"><rect x=\"560\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"109\" class=\"nm\">execute_queries</text><text x=\"572\" y=\"126\" class=\"tp\">PythonAsset</text></g><g class=\"node\"><rect x=\"560\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"177\" class=\"nm\">execute_approved</text><text x=\"572\" y=\"194\" class=\"tp\">PythonAsset</text></g><g class=\"node\"><rect x=\"1100\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"41\" class=\"nm\">sql_approval</text><text x=\"1112\" y=\"58\" class=\"tp\">SlackApprovalGate</text></g><g class=\"node\"><rect x=\"1100\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"109\" class=\"nm\">check on store_results</text><text x=\"1112\" y=\"126\" class=\"tp\">SqlCheck</text></g><g class=\"node\"><rect x=\"1100\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"177\" class=\"nm\">check on store_approved_res…</text><text x=\"1112\" y=\"194\" class=\"tp\">SqlCheck</text></g></svg>",
+ "alsoInProject": [],
+ "components": [
+  {
+   "name": "Agentic Pipeline",
+   "why": "One extract step reads pending questions plus the ANALYTICS column catalog and returns SQL as structured JSON. Prompt version, model, tokens and cost land as asset metadata automatically."
+  },
+  {
+   "name": "Python Asset",
+   "why": "Inline Python does the deterministic work: sqlglot guard, EXPLAIN credit estimate, Slack text, and read-only execution with a 60s timeout (two execute instances: auto and approved)."
+  },
+  {
+   "name": "Slack Approval Gate",
+   "why": "Human-in-the-loop step: posts over-threshold SQL and estimates to Slack and, on one approver's reaction, launches only the approved execution and sink assets. A rejection launches nothing."
+  },
+  {
+   "name": "DataFrame to Snowflake",
+   "why": "Stores question, SQL, cost estimate, row count and result sample. Upserting on question_id lets an approved run replace its earlier pending_approval row."
+  },
+  {
+   "name": "SQL Check",
+   "why": "Fails if any stored query touched a table outside ANALYTICS (or another database), including queries the guard blocked before execution."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_URL",
+   "why": "Intake, EXPLAIN, read-only execution, result storage and the schema check"
+  },
+  {
+   "service": "Anthropic",
+   "envVar": "ANTHROPIC_API_KEY",
+   "why": "The agent that writes SQL"
+  },
+  {
+   "service": "Slack app",
+   "envVar": "SLACK_BOT_TOKEN",
+   "why": "Approval requests for queries estimated above 5 credits"
+  }
+ ],
+ "assumptions": [
+  "Slack channel ID and approver user ID were left blank, so the snippet uses placeholders (C0123ABCDEF, U0123ABCDEF); replace them. Approval is one decision per batch. The approved run uses the latest sql_estimates, and an empty batch still posts a harmless 'nothing to approve' message.",
+  "Create ANALYTICS_AUDIT.QUERY_RESULTS once before the first run. Columns: question_id, question_text, sql, tables_touched, explain_objects, bytes_assigned, partitions_assigned, est_credits, status, detail, run_status, row_count, result_sample, query_id, executed_at, approved. The intake query's NOT EXISTS needs it. Also confirm the sink accepts the dotted schema.table name, or set the schema on the writer connection. The writer role SQLAGENT_WRITER is an assumed name.",
+  "Snowflake gives no credit figure from EXPLAIN, so est_credits = credits_per_hour × bytesAssigned ÷ scan_bytes_per_sec ÷ 3600. The defaults (2 credits/hour, 200 MB/s) are guesses; calibrate them against QUERY_HISTORY. The semantic layer is treated as the ANALYTICS schema. The guard parses SQL with sqlglot and rejects anything that is not a single SELECT inside ANALYTICS, and READONLY_ANALYST should only have SELECT there.",
+  "The agentic_pipeline source fields (kind: database, database_url_env_var, query) and the output_schema shape were written from the schema summary, not a full spec. Run `dg check defs`, or the validate_pipeline authoring tool, to confirm them. The execute_approved snippet needs the execute_queries code body pasted in; only its params differ.",
+  "Env vars: SNOWFLAKE_URL (snowflake://user:pass@account/db/ANALYTICS?warehouse=WH, used for intake, the checks and the Python assets), SNOWFLAKE_ACCOUNT/USER/PASSWORD (sink), ANTHROPIC_API_KEY, SLACK_BOT_TOKEN. The bot polls the channel, so no public URL is needed; invite it to the channel.",
+  "Left out to stay lean: a cron_schedule (the pipeline runs on demand), a failure_alert_sensor for Slack alerts when the check fails, and a dbt freshness check on the semantic layer. Add them if you want them."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/14-sql-generation-with-guardrails/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/14-sql-generation-with-guardrails/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/UogJdCKnkPcEqXSZb1-vig"
+}

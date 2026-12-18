@@ -1,0 +1,75 @@
+{
+ "n": 48,
+ "title": "Stale-read detection and automatic rebuild",
+ "theme": "Learning from feedback (context receipts)",
+ "useCase": "Every retrieval leaves a receipt of exactly what the agent was given. Feedback and outcomes attach to receipts, so the knowledge base learns which chunks help and quarantines the ones that hurt.",
+ "summary": "The plan keeps everything in Snowflake. S3 docs land in a table, `context_engineering_pipeline` builds the chunks in SQL mode, and `rag_pipeline` answers 10 questions and records receipts. The receipt store's usage sensor flags stale reads and rebuilds only the KB asset, and an asset lists the flagged answers with a sent-externally column.",
+ "diagramSvg": "<svg viewBox=\"0 0 1600 226\" width=\"1600\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M230,45 C260.0,45 260.0,113 288,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,113 C935.0,113 935.0,113 1098,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,113 C800.0,113 800.0,113 828,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,113 C530.0,113 530.0,113 558,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,113 C800.0,113 800.0,113 1368,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,181 C665.0,181 665.0,113 1098,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,181 C530.0,181 530.0,113 828,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1040,113 C1070.0,113 1070.0,113 1098,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1310,113 C1340.0,113 1340.0,113 1368,113\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">docs_s3</text><text x=\"32\" y=\"58\" class=\"tp\">CloudDocuments</text></g><g class=\"node\"><rect x=\"560\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"109\" class=\"nm\">kb_chunks</text><text x=\"572\" y=\"126\" class=\"tp\">ContextEngineeringPipeline</text></g><g class=\"node\"><rect x=\"290\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"109\" class=\"nm\">docs_table</text><text x=\"302\" y=\"126\" class=\"tp\">DataframeToSnowflake</text></g><g class=\"node demo\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">demo_sample_rows</text><text x=\"32\" y=\"126\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"1370\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1382\" y=\"109\" class=\"nm\">demo_site</text><text x=\"1382\" y=\"126\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"20\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"177\" class=\"nm\">test_questions</text><text x=\"32\" y=\"194\" class=\"tp\">InlineDataframe</text></g><g class=\"node\"><rect x=\"1100\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"109\" class=\"nm\">flagged_answers</text><text x=\"1112\" y=\"126\" class=\"tp\">PythonAsset</text></g><g class=\"node\"><rect x=\"830\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"109\" class=\"nm\">rag_answers</text><text x=\"842\" y=\"126\" class=\"tp\">RAGPipeline</text></g></svg>",
+ "alsoInProject": [
+  "ContextReceiptStore",
+  "SnowflakeResource"
+ ],
+ "components": [
+  {
+   "name": "Snowflake Resource",
+   "why": "Shared Snowflake connection used by the SQL-mode knowledge base build."
+  },
+  {
+   "name": "Cloud Documents",
+   "why": "Reads the source documents from S3 with real text extraction. Each row carries doc_id, content and content_hash, so edits show up as hash changes."
+  },
+  {
+   "name": "DataFrame to Snowflake",
+   "why": "Lands the documents in a Snowflake table, which is the SQL-mode build's source."
+  },
+  {
+   "name": "Context Engineering Pipeline",
+   "why": "Builds the chunks inside Snowflake. Incremental reuse by content_hash means an edited doc re-embeds only its changed chunks, and every chunk carries provenance for receipts."
+  },
+  {
+   "name": "Context Receipt Store",
+   "why": "Stores receipts in Snowflake. Its usage sensor flags stale reads, refreshes priors and requests a rebuild of kb_chunks only."
+  },
+  {
+   "name": "Inline DataFrame",
+   "why": "Holds the 10 test questions, each tagged internal or external audience. That tag is what the 'sent externally' column in the report is based on."
+  },
+  {
+   "name": "RAG Pipeline",
+   "why": "Answers the questions from the Snowflake KB with Claude and writes a receipt_id per answer through the receipt store, tagged with a prompt version."
+  },
+  {
+   "name": "Python Asset",
+   "why": "Builds flagged_answers: the answers whose receipts used chunk versions that have since changed, with a sent_externally column."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_PASSWORD",
+   "why": "Receipt store, KB tables and Cortex embeddings (also needs SNOWFLAKE_ACCOUNT and SNOWFLAKE_USER)"
+  },
+  {
+   "service": "AWS S3",
+   "envVar": "AWS_ACCESS_KEY_ID",
+   "why": "Reads the source documents (also needs AWS_SECRET_ACCESS_KEY)"
+  },
+  {
+   "service": "Anthropic",
+   "envVar": "ANTHROPIC_API_KEY",
+   "why": "Claude generates the answers"
+  }
+ ],
+ "assumptions": [
+  "Test plan: (1) materialize docs_s3, docs_table, kb_chunks, test_questions and rag_answers, giving 10 receipts. (2) Edit two S3 docs. (3) Rematerialize docs_s3 and docs_table. (4) The usage sensor, with stale_reads_threshold 1 for the test, flags the stale items and requests a kb_chunks rebuild. (5) Materialize flagged_answers. Raise the threshold, default 25, for production.",
+  "The rebuild re-chunks the whole table, but incremental: true reuses embeddings whose content_hash matches. Only chunks from the two edited docs are re-embedded, and the run metadata shows the reuse counts.",
+  "UNVERIFIED: flagged_answers assumes the columns context_receipt_items(receipt_id, item_id, content_hash) and a KB_CHUNKS.chunk_id column. Check the real receipt table columns after the selftest asset has created them. The chunk and embed steps use default settings, so set the embed model and chunk size from the component README.",
+  "'Sent externally' comes from the audience column on the test questions (external means sent). In production, pass the real channel or audience as a receipt tag or caller_id.",
+  "LLM logging: receipts carry policy_version (prompt version), and Claude is configured through the persona. I did not confirm that rag_pipeline logs tokens and cost as asset metadata, so check its README. If it doesn't, wrap generation with agentic_pipeline (cost_usd and tokens_total are native metadata there) or add a metadata step.",
+  "Human approval is not added. The sensor only rebuilds an internal index asset and no external action is taken. Use slack_approval_gate if you want a gate before rebuilds.",
+  "Placeholders to replace: s3://my-company-docs/kb/, the RAG database, schemas, role and warehouse. Secrets are env vars, and S3 access uses the standard AWS_* variables. For Dagster+ Serverless the receipts are in Snowflake, so no local SQLite is used."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/48-stale-read-detection-and-automatic-rebuild/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/48-stale-read-detection-and-automatic-rebuild/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/zrRd14G8FALK32cbkT4Lag"
+}

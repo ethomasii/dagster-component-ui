@@ -1,0 +1,77 @@
+{
+ "n": 1,
+ "title": "Ticket triage",
+ "theme": "Everyday AI on records",
+ "useCase": "An LLM step applied to every row of a table: classify, extract, enrich, tag. The first thing most teams build, and where Dagster's assets, partitions and checks make one-off scripts into something that runs every day.",
+ "summary": "Every 10 minutes the pipeline pulls Zendesk tickets, then one LLM step classifies each ticket, scores confidence and drafts a reply. Low-confidence and billing drafts pause at a Slack approval gate. Replies post back to Zendesk, everything lands in `support.ticket_triage` (Snowflake), and a SQL check fails any run where more than 20% of tickets are under 0.7 confidence.",
+ "diagramSvg": "<svg viewBox=\"0 0 1600 158\" width=\"1600\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M1040,45 C1070.0,45 1070.0,45 1098,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1040,45 C1070.0,45 1070.0,113 1098,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,79 C800.0,79 800.0,45 828,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,79 C935.0,79 935.0,45 1098,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,79 C935.0,79 935.0,113 1098,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,79 C800.0,79 800.0,113 828,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1310,113 C1340.0,113 1340.0,113 1368,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,45 C800.0,45 800.0,45 1368,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,79 C530.0,79 530.0,79 558,79\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1310,45 C1340.0,45 1340.0,45 1368,45\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1310,113 C1340.0,113 1340.0,45 1368,45\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1040,113 C1205.0,113 1205.0,45 1368,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,79 288,79\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"830\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"41\" class=\"nm\">ticket_triage_rows</text><text x=\"842\" y=\"58\" class=\"tp\">AgentResultToDataFrame</text></g><g class=\"node\"><rect x=\"560\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"75\" class=\"nm\">support</text><text x=\"572\" y=\"92\" class=\"tp\">AgenticPipeline</text></g><g class=\"node\"><rect x=\"1100\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"41\" class=\"nm\">zendesk_reply_post</text><text x=\"1112\" y=\"58\" class=\"tp\">DataframeToHttp</text></g><g class=\"node\"><rect x=\"1100\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"109\" class=\"nm\">ticket_triage</text><text x=\"1112\" y=\"126\" class=\"tp\">DataframeToSnowflake</text></g><g class=\"node demo\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">triaged_tickets</text><text x=\"32\" y=\"58\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"1370\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1382\" y=\"41\" class=\"nm\">demo_site_ticket_triage</text><text x=\"1382\" y=\"58\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"830\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"109\" class=\"nm\">support_review</text><text x=\"842\" y=\"126\" class=\"tp\">SlackApprovalGate</text></g><g class=\"node\"><rect x=\"1370\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1382\" y=\"109\" class=\"nm\">check on ticket_triage</text><text x=\"1382\" y=\"126\" class=\"tp\">SqlCheck</text></g><g class=\"node\"><rect x=\"290\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"75\" class=\"nm\">zendesk_tickets</text><text x=\"302\" y=\"92\" class=\"tp\">ZendeskIngestion</text></g><g class=\"node\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">cron */10 * * * *</text><text x=\"32\" y=\"126\" class=\"tp\">CronSchedule</text></g></svg>",
+ "alsoInProject": [],
+ "components": [
+  {
+   "name": "Zendesk Ingestion",
+   "why": "Pulls tickets via dlt's verified Zendesk source into a DataFrame; token stays in an env var."
+  },
+  {
+   "name": "Agentic Pipeline",
+   "why": "One extract step classifies, scores and drafts; an approve step parks the run for human sign-off. Prompt version, model, tokens and cost are logged as asset metadata."
+  },
+  {
+   "name": "Slack Approval Gate",
+   "why": "Posts parked approvals to Slack; allowlisted approvers react ✅/❌ and the pipeline resumes. No public webhook needed."
+  },
+  {
+   "name": "Agent Result to DataFrame",
+   "why": "Turns the pipeline's JSON result into one row per ticket for the Snowflake sink."
+  },
+  {
+   "name": "DataFrame to Snowflake",
+   "why": "Upserts every ticket with category, confidence, draft and final reply into support.ticket_triage, keyed on ticket_id."
+  },
+  {
+   "name": "DataFrame to HTTP",
+   "why": "Posts each approved or auto-approved reply back to Zendesk, one PUT per ticket."
+  },
+  {
+   "name": "SQL Check",
+   "why": "Asset check that fails when more than 20% of tickets in the latest run have confidence below 0.7."
+  },
+  {
+   "name": "CronSchedule",
+   "why": "Runs the whole chain every 10 minutes."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Zendesk",
+   "envVar": "ZENDESK_API_TOKEN",
+   "why": "Read tickets and post replies"
+  },
+  {
+   "service": "Anthropic",
+   "envVar": "ANTHROPIC_API_KEY",
+   "why": "Classification and reply drafting"
+  },
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_PASSWORD",
+   "why": "Destination table support.ticket_triage"
+  },
+  {
+   "service": "Slack app",
+   "envVar": "SLACK_BOT_TOKEN",
+   "why": "Approval gate and alerts"
+  }
+ ],
+ "assumptions": [
+  "Placeholders to replace: Slack channel ID `C0123ABCDEF`, approver/escalation user IDs, S3 `approval_dir` (a shared path, so it works on Serverless), Snowflake database `ANALYTICS`, warehouse and role.",
+  "Unverified: the `agentic_pipeline` step fields (the `upstream_asset` source key names, `extract`/`approve` options). Run `validate_pipeline` from `agentic_pipeline_authoring_tools` before the first run.",
+  "Approval is one gate per run. The run parks if any ticket has needs_review=yes; the Slack message lists those tickets, and approving or rejecting applies to the batch. A per-ticket gate would need dynamic partitions keyed by ticket id.",
+  "Zendesk comment bodies need `{\"ticket\":{\"comment\":{...}}}`. The `zendesk_reply_post` snippet doesn't shape that yet, so add a `formula`/transform step first and only pass approved or confident rows.",
+  "Dedup uses the Snowflake upsert on ticket_id and a 200-ticket cap per run. Persist a cursor or filter out ticket_ids already in `support.ticket_triage`, or tickets are re-drafted every 10 minutes.",
+  "Prompt version, model, tokens and cost are emitted by `agentic_pipeline` as step metadata (`agentic_prompt_version`, `agentic_step_cost_usd`, `agentic_step_tokens`). The model is `anthropic/claude-sonnet-5-5`.",
+  "Slack alerts and the check use env-var credentials only. The bot polls the channel, so no public URL is needed and it must be invited to the channel."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/01-ticket-triage/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/01-ticket-triage/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/wivsDwxO0XYK0dXCVvfoUA"
+}

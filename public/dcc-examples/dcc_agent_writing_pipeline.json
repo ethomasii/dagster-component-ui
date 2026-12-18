@@ -1,0 +1,70 @@
+{
+ "n": 24,
+ "title": "Agent writing a pipeline",
+ "theme": "Running AI in production",
+ "useCase": "What changes when AI runs every day: partitions and backfills, swapping a model safely, cost caps, human approval in the middle of a backfill, and evaluations stored as data.",
+ "summary": "The plan is Stripe Ingestion loading straight into Snowflake `RAW_STRIPE` as one asset, `stripe_raw`. It adds a CronSchedule at 03:00, a Freshness Check (warn at 26h), Enhanced Data Quality Checks for row-count anomalies, and a Slack failure alert. Two gaps: the Stripe component has no `refunds` resource, and I can't run `dg check` or open the PR from here.",
+ "diagramSvg": "<svg viewBox=\"0 0 790 294\" width=\"790\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge demo\" d=\"M230,45 C395.0,45 395.0,113 558,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,147 C530.0,147 530.0,181 558,181\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M500,147 C530.0,147 530.0,113 558,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,147 288,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,181 C260.0,181 260.0,147 288,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,249 C260.0,249 260.0,147 288,147\" marker-end=\"url(#ar)\"/><g class=\"node demo\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">demo_agent_writing_pipeline…</text><text x=\"32\" y=\"58\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"560\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"109\" class=\"nm\">demo_agent_writing_pipeline…</text><text x=\"572\" y=\"126\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"560\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"177\" class=\"nm\">check on stripe_raw</text><text x=\"572\" y=\"194\" class=\"tp\">FreshnessCheck</text></g><g class=\"node\"><rect x=\"290\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"143\" class=\"nm\">stripe_raw</text><text x=\"302\" y=\"160\" class=\"tp\">StripeIngestion</text></g><g class=\"node\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">cron 0 3 * * *</text><text x=\"32\" y=\"126\" class=\"tp\">CronSchedule</text></g><g class=\"node\"><rect x=\"20\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"177\" class=\"nm\">enhanced_data_quality_checks</text><text x=\"32\" y=\"194\" class=\"tp\">EnhancedDataQualityChecks</text></g><g class=\"node\"><rect x=\"20\" y=\"224\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"245\" class=\"nm\">snowflake_resource</text><text x=\"32\" y=\"262\" class=\"tp\">SnowflakeResource</text></g></svg>",
+ "alsoInProject": [
+  "FailureAlertSensor"
+ ],
+ "components": [
+  {
+   "name": "Stripe Ingestion",
+   "why": "Loads Stripe straight into Snowflake via dlt's `destination` field, with no intermediate step."
+  },
+  {
+   "name": "Snowflake Resource",
+   "why": "Registers the Snowflake connection the freshness and row-count checks query through."
+  },
+  {
+   "name": "CronSchedule",
+   "why": "Runs the Stripe asset daily at 03:00."
+  },
+  {
+   "name": "Freshness Check",
+   "why": "Warns at 26h and errors at 48h since the last dlt load into RAW_STRIPE."
+  },
+  {
+   "name": "Enhanced Data Quality Checks",
+   "why": "Statistical row-count anomaly detection (z-score) on the charges table, non-blocking."
+  },
+  {
+   "name": "Failure Alert Sensor",
+   "why": "Posts to Slack when the Stripe asset or its freshness check fails, and when it recovers."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Stripe",
+   "envVar": "STRIPE_API_KEY",
+   "why": "Restricted read-only secret key for the ingestion"
+  },
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_DLT_CREDENTIALS_URL",
+   "why": "dlt load target (snowflake://user:pass@account/db?warehouse=..&role=..); also SNOWFLAKE_ACCOUNT, SNOWFLAKE_USER and SNOWFLAKE_PASSWORD for the checks"
+  },
+  {
+   "service": "Slack app",
+   "envVar": "SLACK_BOT_TOKEN",
+   "why": "Failure alerts (chat:write; invite the bot to the channel)"
+  },
+  {
+   "service": "GitHub",
+   "envVar": "GITHUB_TOKEN",
+   "why": "Opening the pull request"
+  }
+ ],
+ "assumptions": [
+  "Refunds: Stripe Ingestion's resource list has no `refunds`. `balance_transactions` includes refund-type rows as a stand-in. For true refunds, add `dlt_load_collection` (rest_api, endpoint `refunds`) to the same RAW_STRIPE schema; I haven't written that YAML.",
+  "One asset, `stripe_raw`, covers all three resources. Switch to `asset_shape: multi_asset` if you want per-resource selection. Freshness reads dlt's `RAW_STRIPE._DLT_LOADS.INSERTED_AT`, which is load time. It warns at 1560 min (26h) and errors at 2880 min (48h).",
+  "Row-count anomaly: the schema doesn't list the allowed values for `data_source_type` and `sample_method`. `database` and `random` are my best guesses, and `dg check` will confirm them. The z-score method needs about 14 runs of history before it flags anything. The table name `RAW_STRIPE.CHARGES` assumes dlt's default naming.",
+  "Placeholders to replace: Snowflake database, warehouse and role (ANALYTICS / LOADING_WH / LOADER), the Slack channel ID, and the env var names. Secrets are read only from env vars. No LLM steps are used, so prompt-version metadata doesn't apply.",
+  "Not done here: running `dg check defs`, fixing its errors, and opening the PR. The server's scaffold step runs `dg check defs`. The PR should be opened from the generated project (`gh pr create`), and nothing is deployed. The PR summary can reuse the component descriptions above.",
+  "Schedule is 03:00 UTC; change `execution_timezone` if you want local time. A human-approval step is only needed for deploy, which you said to hold until the PR is approved, so no gate component is included."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/24-agent-writing-a-pipeline/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/24-agent-writing-a-pipeline/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/_jxdlQ-ZNfGRyvfVSrIygg"
+}

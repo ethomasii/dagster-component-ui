@@ -1,0 +1,83 @@
+{
+ "n": 9,
+ "title": "Refund approval",
+ "theme": "Agents grounded in your data and tools",
+ "useCase": "Answers and decisions that use your own documents, warehouse tables and tools, with citations, guardrails and approvals, instead of a model's memory.",
+ "summary": "The scaffold is a 15-minute SQL sensor per queue that registers each new request as a dynamic partition. An Agentic Pipeline classifies it and parks only exceptions at a Slack approval, and a 15-minute sweeper issues the Stripe refunds and appends every decision to `finance.refund_decisions`. One small project module (`refund_ops/execute.py`, the sweeper callable) must be written by you, because the Stripe refunds API is form-encoded and needs a per-charge idempotency key that no catalog component provides.",
+ "diagramSvg": "<svg viewBox=\"0 0 1060 294\" width=\"1060\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M500,79 C530.0,79 530.0,113 558,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,45 C530.0,45 530.0,147 828,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,147 C530.0,147 530.0,181 558,181\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M770,113 C800.0,113 800.0,147 828,147\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M770,181 C800.0,181 800.0,147 828,147\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M500,215 C665.0,215 665.0,147 828,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,79 288,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,147 288,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,215 288,215\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,181 C260.0,181 260.0,79 288,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,181 C260.0,181 260.0,147 288,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,181 C260.0,181 260.0,215 288,215\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,249 C260.0,249 260.0,79 288,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,249 C260.0,249 260.0,147 288,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,249 C260.0,249 260.0,215 288,215\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"560\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"109\" class=\"nm\">refund_triage</text><text x=\"572\" y=\"126\" class=\"tp\">AgenticPipeline</text></g><g class=\"node\"><rect x=\"290\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"75\" class=\"nm\">refund_request</text><text x=\"302\" y=\"92\" class=\"tp\">DatabaseQuery</text></g><g class=\"node\"><rect x=\"560\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"177\" class=\"nm\">refund_decision_log</text><text x=\"572\" y=\"194\" class=\"tp\">DataframeToSnowflake</text></g><g class=\"node demo\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">refund_decisions_sample</text><text x=\"32\" y=\"58\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"830\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"143\" class=\"nm\">demo_site_refund_approval</text><text x=\"842\" y=\"160\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"290\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"143\" class=\"nm\">refund_execution</text><text x=\"302\" y=\"160\" class=\"tp\">PythonCallableAsset</text></g><g class=\"node\"><rect x=\"290\" y=\"190\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"211\" class=\"nm\">refund_approvals</text><text x=\"302\" y=\"228\" class=\"tp\">SlackApprovalGate</text></g><g class=\"node\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">refund_sweep_every_15m</text><text x=\"32\" y=\"126\" class=\"tp\">IntervalSchedule</text></g><g class=\"node\"><rect x=\"20\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"177\" class=\"nm\">refund_support_monitor</text><text x=\"32\" y=\"194\" class=\"tp\">SQLMonitorSensor</text></g><g class=\"node\"><rect x=\"20\" y=\"224\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"245\" class=\"nm\">refund_dispute_monitor</text><text x=\"32\" y=\"262\" class=\"tp\">SQLMonitorSensor</text></g></svg>",
+ "alsoInProject": [
+  "AssetJob"
+ ],
+ "components": [
+  {
+   "name": "SQL Monitor",
+   "why": "Polls each queue table every 15 minutes and registers one dynamic partition per new request, so each request gets its own classification and approval."
+  },
+  {
+   "name": "AssetJob",
+   "why": "Names the per-request job the sensors launch: fetch the request, classify it, then park it for approval if needed."
+  },
+  {
+   "name": "Database Query",
+   "why": "Loads one request (partition = request_id) from both queues with charge/order details and customer history from the decision log."
+  },
+  {
+   "name": "Agentic Pipeline",
+   "why": "Classifies each request with a reason, logs prompt version, model, tokens and cost as asset metadata, and parks only exceptions for human approval."
+  },
+  {
+   "name": "Slack Approval Gate",
+   "why": "Posts each parked exception (brief with customer history, order details and the model's reason) to Slack and records the reviewer's decision."
+  },
+  {
+   "name": "PythonCallableAsset",
+   "why": "Sweeper that re-applies the refund policy from Snowflake data and calls Stripe with an idempotency key; it returns one decision row per request."
+  },
+  {
+   "name": "DataFrame to Snowflake",
+   "why": "Appends every decision (approver, model, prompt version, cost, Stripe refund ID) to finance.refund_decisions."
+  },
+  {
+   "name": "IntervalSchedule",
+   "why": "Runs the sweeper and decision log every 15 minutes, so approved and auto-approved refunds go out without waiting on the sensors."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Slack app",
+   "envVar": "SLACK_BOT_TOKEN",
+   "why": "Posts approval requests and reads reactions"
+  },
+  {
+   "service": "Stripe",
+   "envVar": "STRIPE_API_KEY",
+   "why": "Restricted key with refunds write and charges read, used by the sweeper"
+  },
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_SQLALCHEMY_URL",
+   "why": "Sensors and request query; the sink uses SNOWFLAKE_ACCOUNT/USER/PASSWORD"
+  },
+  {
+   "service": "Anthropic",
+   "envVar": "ANTHROPIC_API_KEY",
+   "why": "Refund classification"
+  },
+  {
+   "service": "AWS S3",
+   "envVar": "AWS_ACCESS_KEY_ID",
+   "why": "Decision files and approval records"
+  }
+ ],
+ "assumptions": [
+  "Placeholders to replace: `REFUND_BUCKET` (S3), Slack `C0000000000` channel and `U0000000000` approver IDs (left blank in your answers; the bot must be invited to the channel), Snowflake `database: ANALYTICS`, and the refund policy text in the classify prompt.",
+  "Assumed columns and tables: `created_at` on both queues, request_ids unique across the queues, and `STRIPE.PUBLIC.CHARGE(id, description, created)` for order details. `FINANCE.REFUND_DECISIONS` must exist with request_id, charge_id, customer_id, amount_cents, verdict, reason, decision_path, approver, stripe_refund_id, model, prompt_version, tokens, cost_usd and decided_at. The sink takes a qualified table name because it has no schema field; if that fails, set FINANCE as the connection's default schema.",
+  "The `refund_ops.execute:run_sweep` callable (you write it) reads the decision JSON from S3 and the approval tokens/pending records, and skips any charge_id already in REFUND_DECISIONS. It re-reads amount and currency from Snowflake rather than trusting the LLM. It auto-refunds only a valid verdict under 50000 cents in USD; everything else needs an `approved: true` token, and a request the model wrongly marked `needs_review: no` is logged as blocked, never refunded. It calls Stripe with `Idempotency-Key: refund-<charge_id>` after checking the charge for an existing refund, so a charge is never refunded twice. It returns decision rows, including rejected and timed-out ones. Parked requests may have no decision JSON until the resumed run finishes, so it falls back to the pending record.",
+  "Stripe Resource is not used, because the sweeper calls the Stripe SDK directly with `STRIPE_API_KEY`. Env vars: SNOWFLAKE_ACCOUNT/USER/PASSWORD for the sink, `SNOWFLAKE_SQLALCHEMY_URL` (a `snowflake://` SQLAlchemy URL) for the sensors and query, ANTHROPIC_API_KEY, STRIPE_API_KEY, SLACK_BOT_TOKEN, and AWS credentials for S3.",
+  "Behaviour you can change: classification uses claude-sonnet-5-5 with a $0.25 per-run budget cap. Approvals time out as a rejection after 72 hours (switch `on_timeout` to `escalate` if you prefer). The gate polls Slack reactions (✅/❌), so no public webhook is needed. Customer history and order details reach the reviewer through the model-written `approval_brief`.",
+  "The sensors start from the first poll, so set the watermark baseline you want before enabling them or the whole backlog will be classified. Prompt version, model, tokens and cost are emitted automatically as `agentic_*` asset metadata."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/09-refund-approval/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/09-refund-approval/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/PddQ1CAEuS-Q8BCumd14Pw"
+}

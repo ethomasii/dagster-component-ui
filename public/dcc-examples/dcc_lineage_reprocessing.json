@@ -1,0 +1,47 @@
+{
+ "n": 22,
+ "title": "Lineage-driven reprocessing",
+ "theme": "Running AI in production",
+ "useCase": "What changes when AI runs every day: partitions and backfills, swapping a model safely, cost caps, human approval in the middle of a backfill, and evaluations stored as data.",
+ "summary": "The scaffold is a manual, five-step chain: impact plan, Snowflake snapshot, human approval, one dependency-ordered Dagster+ backfill, then a before/after report written to ANALYTICS.DAGSTER_REPORTS. You said no Slack channel, so I dropped the Slack components and used the file-token Human Approval Gate (approval tokens in S3). Nothing here has been run.",
+ "diagramSvg": "<svg viewBox=\"0 0 1600 158\" width=\"1600\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge demo\" d=\"M230,45 C800.0,45 800.0,79 1368,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,79 C800.0,79 800.0,79 828,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,79 288,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,79 C530.0,79 530.0,79 558,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1040,79 C1070.0,79 1070.0,79 1098,79\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1310,79 C1340.0,79 1340.0,79 1368,79\" marker-end=\"url(#ar)\"/><g class=\"node demo\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">demo_sample_rows</text><text x=\"32\" y=\"58\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"1370\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1382\" y=\"75\" class=\"nm\">demo_site</text><text x=\"1382\" y=\"92\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"560\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"75\" class=\"nm\">rerun_approval_gate</text><text x=\"572\" y=\"92\" class=\"tp\">HumanApprovalGate</text></g><g class=\"node\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">rerun_impact_plan</text><text x=\"32\" y=\"126\" class=\"tp\">PythonAsset</text></g><g class=\"node\"><rect x=\"290\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"75\" class=\"nm\">rerun_before_snapshot</text><text x=\"302\" y=\"92\" class=\"tp\">PythonAsset</text></g><g class=\"node\"><rect x=\"830\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"75\" class=\"nm\">rerun_execute_backfill</text><text x=\"842\" y=\"92\" class=\"tp\">PythonAsset</text></g><g class=\"node\"><rect x=\"1100\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"75\" class=\"nm\">rerun_diff_report</text><text x=\"1112\" y=\"92\" class=\"tp\">PythonAsset</text></g></svg>",
+ "alsoInProject": [],
+ "components": [
+  {
+   "name": "Python Asset",
+   "why": "Four inline-Python assets: lineage walk and partition mapping, pre-rerun Snowflake snapshot, backfill launch and poll via Dagster+ GraphQL, and the diff report."
+  },
+  {
+   "name": "Human Approval Gate",
+   "why": "Dagster human-in-the-loop step: the backfill runs only after an approval token exists in S3 (rerun_approval.json with approved:true, approver, reason)."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_ACCOUNT",
+   "why": "Snapshot and report tables in ANALYTICS.DAGSTER_REPORTS; also SNOWFLAKE_USER and SNOWFLAKE_PASSWORD"
+  },
+  {
+   "service": "Dagster+ API token",
+   "envVar": "DAGSTER_API_TOKEN",
+   "why": "GraphQL lineage walk, backfill launch and materialization metadata lookup (a user token with launch-backfill permission)"
+  },
+  {
+   "service": "AWS S3",
+   "envVar": "RERUN_APPROVAL_DIR",
+   "why": "Bucket prefix where the approval token is written (standard AWS credentials chain)"
+  }
+ ],
+ "assumptions": [
+  "Slack is dropped: you gave no channel, so there are no Slack alerts and no Slack approval. Approval is a JSON token in S3 (RERUN_APPROVAL_DIR, e.g. s3://bucket/rerun-approvals) holding approver and reason. SLACK_APPROVER_IDS is not used, so restrict who can write to that S3 prefix with IAM. To use Slack later, swap the gate for slack_approval_gate and add a channel ID.",
+  "Placeholders to replace: the Snowflake table names, partition columns and text columns under `targets`, in both rerun_before_snapshot and rerun_diff_report. The `llm_metadata_labels` must match the metadata keys your order_risk_summary and weekly_exec_brief steps emit. The defaults are agentic_pipeline's keys (agentic_prompt_version, agentic_step_cost_usd, agentic_step_tokens, model_fingerprint).",
+  "Env vars: DAGSTER_GRAPHQL_URL (https://<org>.dagster.cloud/<deployment>/graphql), DAGSTER_API_TOKEN, SNOWFLAKE_ACCOUNT, SNOWFLAKE_USER, SNOWFLAKE_PASSWORD, optional SNOWFLAKE_WAREHOUSE and SNOWFLAKE_ROLE, RERUN_APPROVAL_DIR, and optional RERUN_START and RERUN_END (they override the 2026-11-10 to 2026-11-12 defaults). The project must also have requests, snowflake-connector-python[pandas], fsspec and s3fs installed, and the Python Asset subprocess is assumed to inherit the environment.",
+  "Manual flow: set the dates, then materialize rerun_impact_plan, rerun_before_snapshot and rerun_approval_gate in that order. The gate stays approval_pending until the token is written. After that, materialize rerun_execute_backfill and rerun_diff_report. The executor deletes the token after launch so it can't approve a later rerun. The DAG itself doesn't enforce the order.",
+  "A single backfill built with partitionsByAssets re-runs the partitions in dependency order. Daily assets map to the same day. Weekly assets map to the containing Sunday-start week, so 2026-11-10 to 2026-11-12 gives 2026-11-08. Partitions that were never materialized are built too, and unpartitioned downstream assets are listed under skipped_unpartitioned and not re-run.",
+  "No new LLM step is added; the order_risk_summary and weekly_exec_brief assets are your own. The report pulls prompt version, model, tokens and cost from each re-run's materialization metadata. If you want an LLM-written change narrative, add an agentic_pipeline step, which logs those fields itself. Row pairing in the diff is approximate: rows are sorted and compared in order."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/22-lineage-driven-reprocessing/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/22-lineage-driven-reprocessing/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/oryNyQ7cBaM4nJeiPvsL9w"
+}

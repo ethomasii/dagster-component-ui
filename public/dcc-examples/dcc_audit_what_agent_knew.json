@@ -1,0 +1,38 @@
+{
+ "n": 51,
+ "title": "Audit what an agent knew",
+ "theme": "Learning from feedback (context receipts)",
+ "useCase": "Every retrieval leaves a receipt of exactly what the agent was given. Feedback and outcomes attach to receipts, so the knowledge base learns which chunks help and quarantines the ones that hurt.",
+ "summary": "The plan has two pieces. A Snowflake-backed Context Receipt Store holds every retrieval, exclusion and outcome. A partitioned SQL Transform asset, keyed by answer ID, assembles the full receipt, including per-chunk quarantine and source-changed flags.",
+ "diagramSvg": "<svg viewBox=\"0 0 790 158\" width=\"790\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge demo\" d=\"M230,45 C395.0,45 395.0,79 558,79\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M500,79 C530.0,79 530.0,79 558,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,79 288,79\" marker-end=\"url(#ar)\"/><g class=\"node demo\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">demo_sample_rows</text><text x=\"32\" y=\"58\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"560\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"75\" class=\"nm\">demo_site</text><text x=\"572\" y=\"92\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"290\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"75\" class=\"nm\">answer_receipt</text><text x=\"302\" y=\"92\" class=\"tp\">SqlTransform</text></g><g class=\"node\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">context_receipt_store</text><text x=\"32\" y=\"126\" class=\"tp\">ContextReceiptStore</text></g></svg>",
+ "alsoInProject": [],
+ "components": [
+  {
+   "name": "Context Receipt Store",
+   "why": "Keeps receipts, items, exclusions and outcome events in Snowflake as shared tables that gateways, the Slack bot and the receipt asset all use."
+  },
+  {
+   "name": "SQL Transform",
+   "why": "Builds the full receipt for one answer ID, as one row per partition, by joining the receipt tables to the live chunk table. Dynamic partitions let you materialize any answer ID on demand."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_PASSWORD",
+   "why": "Receipt store and receipt asset queries; also set SNOWFLAKE_ACCOUNT, SNOWFLAKE_USER and SNOWFLAKE_URL"
+  }
+ ],
+ "assumptions": [
+  "Placeholders to replace: the SQL names columns on the receipt tables (receipt_id, query_text, answer_text, model, prompt_version, code_version, item_id, source_uri, data_version, content_hash, payload_json) and a chunk table ANALYTICS.CONTEXT.KB_CHUNKS with chunk_id, content_hash and feedback_quarantined. Compare these to the tables the store creates and to your knowledge-base table, then adjust. Warehouse WH, role RECEIPTS_RW and the schema name are also placeholders.",
+  "The answer ID is the receipt_id. Register IDs as dynamic partitions named 'answer_ids' (for example from your Slack answer log or a sensor), then materialize one partition per ID. The check fails if the receipt is missing or older than 90 days.",
+  "The receipt rows are expected to carry question, model, prompt version, recipe code version and answer text. Have the answering agent and the context_engineering_pipeline write those onto each receipt; I did not fetch schemas for those components, so they are not in this scaffold.",
+  "The scaffold has no LLM step, so prompt version, tokens and cost metadata are not logged by anything here. The answering agent step must log them as asset metadata.",
+  "Quarantine and source-change flags are computed live. A chunk counts as quarantined if feedback_quarantined is set in the current chunk table, and as source-changed if its current content_hash differs from the hash served. The flag only appears if your knowledge-base build writes that table, which the Snowflake-native context_engineering_pipeline can do.",
+  "Secrets come from env vars: SNOWFLAKE_ACCOUNT, SNOWFLAKE_USER, SNOWFLAKE_PASSWORD, and SNOWFLAKE_URL (a snowflake:// SQLAlchemy URL) for the transform. Receipt retention is set to 120 days, which covers the 90-day window.",
+  "Slack alerts and human approval are not wired in, because this asset is read-only and needs neither. Add slack_reply or an approval gate if you want the receipt posted to a thread or a review step."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/51-audit-what-an-agent-knew/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/51-audit-what-an-agent-knew/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/456EMQMis0X6vr3NIY8hyw"
+}

@@ -1,0 +1,69 @@
+{
+ "n": 42,
+ "title": "Acceptance rate as a data product",
+ "theme": "Verified answers",
+ "useCase": "Numbers an agent states are re-run against the data before anyone reads them; anything that doesn't match is rejected and shown with the reason.",
+ "summary": "The pipeline lists the Checkpoint ledger JSON from S3, aggregates it weekly by agent, metric and week, and loads the result to ANALYTICS.AGENTS.CHECKPOINT_WEEKLY in Snowflake. A non-blocking asset check on the summary fails when any agent's acceptance rate drops more than 10 points week over week, and posts to #data-eng through the Slack webhook. A Monday cron schedule runs the whole chain.",
+ "diagramSvg": "<svg viewBox=\"0 0 1600 158\" width=\"1600\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M770,79 C800.0,79 800.0,79 828,79\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,45 C800.0,45 800.0,79 1368,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,79 C530.0,79 530.0,79 558,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1040,79 C1070.0,79 1070.0,45 1098,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1040,79 C1070.0,79 1070.0,113 1098,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1310,45 C1340.0,45 1340.0,79 1368,79\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1310,113 C1340.0,113 1340.0,79 1368,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,79 288,79\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"560\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"75\" class=\"nm\">checkpoint_ledger_entries</text><text x=\"572\" y=\"92\" class=\"tp\">DataframeFromFileList</text></g><g class=\"node\"><rect x=\"1100\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"41\" class=\"nm\">checkpoint_weekly_snowflake</text><text x=\"1112\" y=\"58\" class=\"tp\">DataframeToSnowflake</text></g><g class=\"node demo\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">demo_acceptance_rate_as_a_d…</text><text x=\"32\" y=\"58\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"1370\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1382\" y=\"75\" class=\"nm\">demo_acceptance_rate_as_a_d…</text><text x=\"1382\" y=\"92\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"290\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"75\" class=\"nm\">checkpoint_ledger_files</text><text x=\"302\" y=\"92\" class=\"tp\">FileLister</text></g><g class=\"node\"><rect x=\"1100\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"109\" class=\"nm\">checkpoint_weekly_summary</text><text x=\"1112\" y=\"126\" class=\"tp\">MetricThresholdAlert</text></g><g class=\"node\"><rect x=\"830\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"75\" class=\"nm\">checkpoint_weekly_summary</text><text x=\"842\" y=\"92\" class=\"tp\">PandasPipeline</text></g><g class=\"node\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">cron 0 6 * * 1</text><text x=\"32\" y=\"126\" class=\"tp\">CronSchedule</text></g></svg>",
+ "alsoInProject": [
+  "SnowflakeResource"
+ ],
+ "components": [
+  {
+   "name": "File Lister",
+   "why": "Lists every artifact JSON in the Checkpoint S3 ledger. Metadata only, since the next step reads the files straight from S3."
+  },
+  {
+   "name": "Dataframe From File List",
+   "why": "Reads and unions all the ledger entries into one DataFrame, with the source file name as a column."
+  },
+  {
+   "name": "Pandas Pipeline",
+   "why": "Aggregates the ledger by agent, metric and week with DuckDB SQL. It adds top rejection reasons and the week-over-week acceptance-rate change per agent."
+  },
+  {
+   "name": "Snowflake Resource",
+   "why": "Holds one Snowflake connection (database ANALYTICS, schema AGENTS) so the sink writes into the right schema. It uses env vars for credentials."
+  },
+  {
+   "name": "DataFrame to Snowflake",
+   "why": "Writes the weekly history to ANALYTICS.AGENTS.CHECKPOINT_WEEKLY so it can be queried in Snowflake."
+  },
+  {
+   "name": "Metric Threshold Alert",
+   "why": "The asset check. It fails when the worst per-agent acceptance-rate change in the latest complete week is below -10 points, and it posts to Slack."
+  },
+  {
+   "name": "CronSchedule",
+   "why": "Runs the ledger, summary, Snowflake load and the alert check once a week, after the previous week has closed."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_ACCOUNT",
+   "why": "Weekly history table ANALYTICS.AGENTS.CHECKPOINT_WEEKLY (also SNOWFLAKE_USER and SNOWFLAKE_PASSWORD)"
+  },
+  {
+   "service": "Slack incoming webhook",
+   "envVar": "SLACK_DATA_ENG_WEBHOOK_URL",
+   "why": "Alert posts to #data-eng when an agent's acceptance rate drops more than 10 points"
+  },
+  {
+   "service": "AWS S3",
+   "envVar": "AWS_ACCESS_KEY_ID",
+   "why": "Read access to the Checkpoint ledger at s3://my-bucket/checkpoints (also AWS_SECRET_ACCESS_KEY and AWS_DEFAULT_REGION)"
+  }
+ ],
+ "assumptions": [
+  "Each artifact in the ledger is one `.json` file (a single JSON object or a records-style JSON) under s3://my-bucket/checkpoints. It carries agent, metric, flavor, feedback and submitted_at. The Checkpoint docs don't say how the ledger is laid out, so check one file; if entries are JSONL, change the glob and `format`.",
+  "Accepted means flavor is 'success' or 'warning'; rejected means flavor is 'failure', the same rule as Checkpoint. Only completed weeks (Monday start, UTC) are reported, so the alert compares the last two full weeks.",
+  "The alert uses the worst per-agent change in the latest week. The Slack message gives the number only. The agent names are in the Snowflake table, filtered with agent_acceptance_delta_pts < -10. An agent with no artifacts in the prior week has no delta and is not checked.",
+  "The alert is a non-blocking ERROR check, so the Snowflake load still runs when it fails. The Slack webhook (SLACK_DATA_ENG_WEBHOOK_URL) is created for #data-eng, so no channel ID is needed.",
+  "The Snowflake table is fully rebuilt each run (`replace`). The S3 ledger is the source of truth, so this stays idempotent. Replace the placeholders: warehouse COMPUTE_WH, and the AWS credentials, which come from the standard AWS environment chain.",
+  "The Checkpoint component and your agents are assumed to be deployed already. This scaffold only reports on their ledger. It has no LLM step, so there is no prompt version, token or cost metadata to log. It needs no human-approval step, because it only reads and reports."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/42-acceptance-rate-as-a-data-product/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/42-acceptance-rate-as-a-data-product/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/qWY3B6NZ6PZfr9ysuf4Lkw"
+}

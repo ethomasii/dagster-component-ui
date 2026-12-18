@@ -1,0 +1,76 @@
+{
+ "n": 27,
+ "title": "Agent outputs feeding other pipelines",
+ "theme": "Lineage and recovery for agent decisions",
+ "useCase": "When a source turns out stale or wrong, find which agent outputs used it, reprocess only those, and resume failed runs without paying for the finished steps again.",
+ "summary": "The project has a daily-partitioned LLM classification asset, an enriched dbt asset for `support_cost_model`, and a `finance_dashboard` asset. All three chain through declarative automation (eager, gated on blocking checks passing), with no schedule. `finance_dashboard` carries the 8am / 24-hour freshness policy, and a Slack sensor reports failures.",
+ "diagramSvg": "<svg viewBox=\"0 0 790 226\" width=\"790\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M230,45 C260.0,45 260.0,79 288,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,147 288,147\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,181 C395.0,181 395.0,113 558,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M500,147 C530.0,147 530.0,113 558,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M500,79 C530.0,79 530.0,113 558,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M500,147 C530.0,147 530.0,113 558,113\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">tickets_raw</text><text x=\"32\" y=\"58\" class=\"tp\">DatabaseQuery</text></g><g class=\"node\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">support_cost_data</text><text x=\"32\" y=\"126\" class=\"tp\">DatabaseQuery</text></g><g class=\"node demo\"><rect x=\"20\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"177\" class=\"nm\">demo_agent_outputs_feeding_…</text><text x=\"32\" y=\"194\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"560\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"109\" class=\"nm\">demo_agent_outputs_feeding_…</text><text x=\"572\" y=\"126\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"290\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"75\" class=\"nm\">ticket_classification</text><text x=\"302\" y=\"92\" class=\"tp\">LitellmBatchCompletion</text></g><g class=\"node\"><rect x=\"290\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"143\" class=\"nm\">finance_dashboard</text><text x=\"302\" y=\"160\" class=\"tp\">StaticSite</text></g></svg>",
+ "alsoInProject": [
+  "EnhancedDataQualityChecks",
+  "EnrichedDbtProject",
+  "FailureAlertSensor"
+ ],
+ "components": [
+  {
+   "name": "Database Query",
+   "why": "Loads each day's raw tickets from Snowflake into a daily-partitioned asset that feeds classification."
+  },
+  {
+   "name": "Litellm Batch Completion",
+   "why": "Classifies each ticket with an LLM and logs prompt version, model, tokens and cost as asset metadata."
+  },
+  {
+   "name": "Enhanced Data Quality Checks",
+   "why": "Blocking checks on the classification output; downstream automation waits for them to pass."
+  },
+  {
+   "name": "Enriched dbt Project",
+   "why": "Runs `support_cost_model`; eager automation gated on upstream blocking checks passing means no fixed schedule."
+  },
+  {
+   "name": "Database Query",
+   "why": "Reads the dbt mart from Snowflake as a DataFrame for the dashboard, and is gated like the dbt model."
+  },
+  {
+   "name": "Static Site",
+   "why": "Builds the `finance_dashboard` asset as an interactive dashboard, with the 8am / 24h freshness policy and eager automation."
+  },
+  {
+   "name": "Failure Alert Sensor",
+   "why": "Posts to Slack when any asset in the chain fails to materialize, and again on recovery."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_SQLALCHEMY_URL",
+   "why": "Warehouse for tickets, the dbt model and the dashboard data"
+  },
+  {
+   "service": "Anthropic",
+   "envVar": "ANTHROPIC_API_KEY",
+   "why": "Ticket classification LLM"
+  },
+  {
+   "service": "AWS S3",
+   "envVar": null,
+   "why": "LLM response cache bucket (default AWS credential chain)"
+  },
+  {
+   "service": "Slack",
+   "envVar": "SLACK_WEBHOOK_URL",
+   "why": "Failure alerts via incoming webhook"
+  }
+ ],
+ "assumptions": [
+  "Fill in before running: __ASK_S3_BUCKET__ is the S3 bucket for the LLM response cache. The cache makes retries and reruns free.",
+  "Env vars to set: SNOWFLAKE_SQLALCHEMY_URL (a snowflake-sqlalchemy URL), ANTHROPIC_API_KEY and SLACK_WEBHOOK_URL. The LLM component's schema has no model field, so it uses its default model. Prompt version, model, tokens and cost are logged as llm/* metadata, and you should set the model in your LiteLLM config.",
+  "Same-day gating: classification is daily-partitioned, but the dbt model is unpartitioned. It runs eagerly after a classification partition materializes and its blocking checks pass. Partition the dbt model by day if it must be strictly per-day.",
+  "Automation conditions and the freshness policy are set through post_processing with target '*'. In the dbt project, only `support_cost_model` should exist (or accept that every dbt model gets the same condition). The dbt project at {{ project_root }}/dbt is a starter you replace with your own.",
+  "The `assets:` block in the checks component follows its README's multi-asset convention, which I could not verify against the truncated README. Run `dg check defs` to confirm. Dashboard column names (ticket_date, category, cost) are placeholders for your mart's columns.",
+  "The dashboard is written to a local folder. On Serverless, add static_site_publish (S3 or Vercel), since local files don't persist between steps. Enabling automation conditions also requires the Dagster+ declarative automation sensor to be turned on."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/27-agent-outputs-feeding-other-pipelines/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/27-agent-outputs-feeding-other-pipelines/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/D51fwpCOC2oEdWPE8IsRig"
+}
