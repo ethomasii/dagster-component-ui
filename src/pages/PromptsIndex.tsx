@@ -14,11 +14,18 @@ const CLAUDE_CODE_PREFIX = `Use the ${SKILL_ID} skill to build this as a Dagster
 
 const TIER_ACCENTS = ["#8b5cf6", "#22d3ee", "#34d399", "#fbbf24", "#f472b6", "#60a5fa", "#fb923c"];
 
+/** Tier whose prompts each built a live site. They're listed on /gallery, next to what they built. */
+export const LIVE_SITE_TIER = 9;
+
 const TIERS: { id: number; label: string }[] = Object.entries(DCC_PROMPT_TIERS)
   .map(([k, label]) => ({ id: Number(k), label }))
+  .filter((t) => t.id !== LIVE_SITE_TIER)
   .sort((a, b) => a.id - b.id);
 
-function claudeCodeText(p: DccPrompt): string {
+const LISTED = DCC_PROMPTS.filter((p) => p.tier !== LIVE_SITE_TIER);
+const LIVE_SITE_COUNT = DCC_PROMPTS.length - LISTED.length;
+
+export function claudeCodeText(p: DccPrompt): string {
   return `${CLAUDE_CODE_PREFIX}\n\n${p.prompt}`;
 }
 
@@ -55,7 +62,7 @@ export function PromptsIndex() {
       .filter((s) => s.items.length > 0);
   }, [qParam, tierParam]);
 
-  const total = DCC_PROMPTS.length;
+  const total = LISTED.length;
   const visibleCount = sections.reduce((n, s) => n + s.items.length, 0);
 
   return (
@@ -72,7 +79,7 @@ export function PromptsIndex() {
             </span>
           </div>
           <p style={{ fontSize: 15, color: "rgba(255,255,255,0.85)", margin: "0 0 12px", lineHeight: 1.55, maxWidth: 820 }}>
-            Real requests the DCC agent was tested on, from easy pipelines to live sites. Each links to the agent's saved answer, and sites link to the result. Send one to the DCC agent on this site, or
+            Real requests the DCC agent was tested on, from easy pipelines to monitoring pages. Each links to the agent's saved answer. Send one to the DCC agent on this site, or
             copy it into Claude Code with the{" "}
             <Link to={`/skills/${SKILL_ID}`} style={{ color: "#67e8f9" }}>dagster-community-components skill</Link>{" "}
             installed.
@@ -82,6 +89,10 @@ export function PromptsIndex() {
             the project and checks it loads with{" "}
             <code className="mono" style={{ fontSize: 12, background: "rgba(255,255,255,0.14)", color: "#fff" }}>dg check defs</code>.
             You still need your own credentials to run the pipelines against real services.
+          </p>
+          <p style={{ fontSize: 13, color: "rgba(255,255,255,0.65)", margin: "-12px 0 24px", lineHeight: 1.5, maxWidth: 820 }}>
+            The {LIVE_SITE_COUNT} prompts that built live sites are on the{" "}
+            <Link to="/gallery" style={{ color: "#67e8f9" }}>Gallery</Link>, next to what they built.
           </p>
 
           <form
@@ -126,7 +137,7 @@ export function PromptsIndex() {
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
             {TIERS.map((t) => {
               const active = tierParam === String(t.id);
-              const count = DCC_PROMPTS.filter((p) => p.tier === t.id).length;
+              const count = LISTED.filter((p) => p.tier === t.id).length;
               return (
                 <button
                   key={t.id}

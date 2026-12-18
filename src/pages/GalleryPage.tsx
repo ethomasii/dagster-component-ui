@@ -1,20 +1,25 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ExternalLink, Lock } from "lucide-react";
 import { PageEyebrow } from "../components/PageEyebrow";
 import { PageHeroBand } from "../components/PageHeroBand";
+import { CopyButton } from "../components/CopyButton";
 import { DCC_PROMPTS } from "../data/dccPrompts";
+import { claudeCodeText } from "./PromptsIndex";
 
 /**
  * Gallery of what agents have produced: live sites, dashboards, workbooks and chat built with the
  * DCC agent or the Claude Code skill and kept up to date by Dagster. Entries with a prompt in
- * DCC_PROMPTS link to the agent's saved answer and can be re-asked; the rest were built by hand
- * from the same components.
+ * DCC_PROMPTS show that prompt (to read or copy) and link to the agent's saved answer; the rest
+ * were built by hand from the same components. Every live-site prompt (tier 9) has a card here,
+ * because /prompts doesn't list them.
  */
 
 type Item = {
   title: string;
   blurb: string;
-  url: string;
+  /** Omitted for something with no page to open (e.g. a Slack bot). */
+  url?: string;
   kind: string;
   signIn?: boolean;
   promptN?: number;
@@ -51,6 +56,12 @@ const ITEMS: Item[] = [
     blurb: "Every asset check's latest result and 30-day pass rate, worst first." },
   { title: "Human review site", kind: "Review page", promptN: 61, signIn: true, url: "https://ask-dagster-reviews.vercel.app",
     blurb: "Agent outputs waiting for a person: approve, edit or reject, and the pipeline continues." },
+  { title: "Project landing page", kind: "Site", promptN: 68, url: "https://ethomasii.github.io/dcc-landing/",
+    blurb: "A landing page for this component library: an AI-written pitch from the README, live GitHub stats and a sign-up form." },
+  { title: "Component directory", kind: "Directory", promptN: 70, url: "https://ethomasii.github.io/dcc-directory/",
+    blurb: "Every component in the registry, searchable, with category filters and a page per component." },
+  { title: "Ask Dagster in Slack", kind: "Slack bot", promptN: 56,
+    blurb: "Answers questions in #ask-dagster from the Dagster docs, kept current by Dagster. It lives in Slack, so there's no page to open." },
   { title: "Live ticket triage feed", kind: "Feed", url: "https://ethomasii.github.io/triage-feed/",
     blurb: "New GitHub issues triaged by an agent every hour. Low-confidence or high-priority ones wait for a person to approve." },
   { title: "Verified answers", kind: "Dashboard", url: "https://ethomasii.github.io/verified-answers/",
@@ -78,7 +89,7 @@ export function GalleryPage() {
           <p style={{ fontSize: 15, color: "rgba(255,255,255,0.85)", margin: 0, lineHeight: 1.55, maxWidth: 820 }}>
             Sites, dashboards, workbooks and chat, each described in a sentence, built from components by
             the DCC agent or Claude Code, and kept up to date by Dagster on a schedule. Open the real thing,
-            or see the agent's answer. More requests are in the{" "}
+            read the prompt that built it, or see the agent's answer. More requests are in the{" "}
             <Link to="/prompts" style={{ color: "#67e8f9" }}>prompt library</Link>.
           </p>
         </div>
@@ -88,7 +99,7 @@ export function GalleryPage() {
           {ITEMS.map((it) => {
             const p = it.promptN ? DCC_PROMPTS.find((x) => x.n === it.promptN) : undefined;
             return (
-              <article key={it.url} style={{
+              <article key={it.title} style={{
                 border: "1px solid var(--border)", background: "var(--bg-card)", borderRadius: 12,
                 padding: 16, display: "flex", flexDirection: "column", gap: 8,
               }}>
@@ -97,10 +108,13 @@ export function GalleryPage() {
                 </span>
                 <h2 style={{ fontSize: 17, fontWeight: 700, margin: 0, color: "var(--text)" }}>{it.title}</h2>
                 <p style={{ fontSize: 14, color: "var(--text-dim)", margin: 0, lineHeight: 1.5, flex: 1 }}>{it.blurb}</p>
+                {p ? <PromptBlock text={p.prompt} copyText={claudeCodeText(p)} /> : null}
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "center" }}>
-                  <a href={it.url} target="_blank" rel="noreferrer" style={linkStyle}>
-                    Open {it.signIn ? <Lock size={12} aria-label="company sign-in" /> : <ExternalLink size={12} aria-hidden />}
-                  </a>
+                  {it.url ? (
+                    <a href={it.url} target="_blank" rel="noreferrer" style={linkStyle}>
+                      Open {it.signIn ? <Lock size={12} aria-label="company sign-in" /> : <ExternalLink size={12} aria-hidden />}
+                    </a>
+                  ) : null}
                   {p?.answer ? (
                     <a href={p.answer} target="_blank" rel="noreferrer" style={linkStyle}>
                       Agent&apos;s answer <ArrowRight size={13} aria-hidden />
@@ -113,5 +127,36 @@ export function GalleryPage() {
         </div>
       </div>
     </>
+  );
+}
+
+/** The prompt that built a card: collapsed to a toggle, with a copy button once open. */
+function PromptBlock({ text, copyText }: { text: string; copyText: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        style={{
+          alignSelf: "flex-start", padding: 0, border: "none", background: "transparent",
+          color: "var(--cyan)", fontSize: 12, fontWeight: 600, cursor: "pointer",
+        }}
+      >
+        {open ? "Hide the prompt" : "The prompt that built it"}
+      </button>
+      {open ? (
+        <>
+          <p style={{
+            fontSize: 13, color: "var(--text-muted)", lineHeight: 1.55, margin: 0, whiteSpace: "pre-wrap",
+            padding: "10px 12px", borderRadius: 8, background: "var(--bg)", border: "1px solid var(--border)",
+          }}>
+            {text}
+          </p>
+          <div><CopyButton text={copyText} label="Copy for Claude Code" /></div>
+        </>
+      ) : null}
+    </div>
   );
 }
