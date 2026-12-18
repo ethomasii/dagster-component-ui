@@ -46,7 +46,7 @@ function navPillStyle(active: boolean): CSSProperties {
 }
 
 /**
- * Learn dropdown — groups content-shaped nav items (Blog, AI assistants,
+ * Learn dropdown — groups the less-used nav items (Categories, CLIs, Blog, AI assistants,
  * Dagster+ guide) under one top-level menu. Click-based (mobile-friendly).
  * Closes on outside-click and Escape.
  */
@@ -60,7 +60,9 @@ function LearnDropdown() {
     loc.pathname === "/dagster-plus" ||
     loc.pathname.startsWith("/blog") ||
     loc.pathname.startsWith("/skills") ||
-    loc.pathname.startsWith("/vendors");
+    loc.pathname.startsWith("/vendors") ||
+    loc.pathname.startsWith("/categories") ||
+    loc.pathname.startsWith("/cli");
 
   useEffect(() => {
     if (!open) return;
@@ -150,6 +152,28 @@ function LearnDropdown() {
             gap: 2,
           }}
         >
+          <Link
+            to="/categories"
+            role="menuitem"
+            style={itemStyle}
+            title="Browse by component category"
+          >
+            <div style={{ display: "flex", flexDirection: "column" }}>
+              <span style={{ fontWeight: 500 }}>Categories</span>
+              <span style={subLabelStyle}>ai, transformation, integration, sensor, …</span>
+            </div>
+          </Link>
+          <Link
+            to="/cli"
+            role="menuitem"
+            style={itemStyle}
+            title="Standalone Dagster+ CLI scripts"
+          >
+            <div style={{ display: "flex", flexDirection: "column" }}>
+              <span style={{ fontWeight: 500 }}>CLIs</span>
+              <span style={subLabelStyle}>Sync catalog views and metrics, pull credit usage</span>
+            </div>
+          </Link>
           <Link
             to="/blog"
             role="menuitem"
@@ -318,7 +342,7 @@ export function Layout({ children }: { children: ReactNode }) {
           </Link>
           <nav
             className={navOpen ? "site-nav site-nav--open" : "site-nav"}
-            style={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap" }}
+            style={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "nowrap" }}
           >
             <div className="site-nav-tools" style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <button
@@ -379,13 +403,6 @@ export function Layout({ children }: { children: ReactNode }) {
               Examples
             </Link>
             <Link
-              to="/categories"
-              style={navPillStyle(loc.pathname.startsWith("/categories"))}
-              title="Browse by component category — ai, transformation, integration, sensor, io_manager, …"
-            >
-              Categories
-            </Link>
-            <Link
               to="/agentic"
               style={navPillStyle(loc.pathname.startsWith("/agentic"))}
               title="Components that implement or support an agent loop — agents, agentic_pipeline, MCP tool servers, approval gates, chat-platform agent wiring"
@@ -405,13 +422,6 @@ export function Layout({ children }: { children: ReactNode }) {
               title="Sites, dashboards, workbooks and chat that agents built and Dagster keeps up to date"
             >
               Gallery
-            </Link>
-            <Link
-              to="/cli"
-              style={navPillStyle(loc.pathname.startsWith("/cli"))}
-              title="Standalone Dagster+ CLI scripts — sync catalog views, sync custom metrics, pull credit usage"
-            >
-              CLIs
             </Link>
             <Link
               to="/get-started"

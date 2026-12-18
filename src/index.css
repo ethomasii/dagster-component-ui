@@ -516,7 +516,7 @@ dd {
 
 
 /* Site header — phone widths. The nav links collapse behind a menu button so the
-   header never makes the page wider than the screen. Desktop layout is untouched. */
+   header never makes the page wider than the screen, or wraps to a second row. Desktop layout is untouched. */
 /* On desktop the links wrapper is layout-transparent, so links wrap inside the nav as before. */
 .site-nav-links {
   display: contents;
@@ -535,7 +535,7 @@ dd {
   cursor: pointer;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 1100px) {
   .site-header-inner {
     position: relative;
     padding: 10px 14px !important;
