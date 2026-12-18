@@ -1,0 +1,83 @@
+{
+ "n": 6,
+ "title": "Meeting notes to tasks",
+ "theme": "Everyday AI on records",
+ "useCase": "An LLM step applied to every row of a table: classify, extract, enrich, tag. The first thing most teams build, and where Dagster's assets, partitions and checks make one-off scripts into something that runs every day.",
+ "summary": "Every 15 minutes the project reads the Drive folder, upserts transcripts into Snowflake, and picks the transcripts with no results yet. Claude extracts the action items (owner, due date, one-line description). A Jira agent then looks up each owner, creates the OPS tickets and returns the keys.",
+ "diagramSvg": "<svg viewBox=\"0 0 2140 158\" width=\"2140\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M1580,79 C1610.0,79 1610.0,79 1638,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1310,79 C1340.0,79 1340.0,79 1368,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1310,79 C1475.0,79 1475.0,79 1638,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1040,79 C1070.0,79 1070.0,79 1098,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,79 C800.0,79 800.0,79 828,79\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,45 C1070.0,45 1070.0,79 1908,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,79 C530.0,79 530.0,79 558,79\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1850,79 C1880.0,79 1880.0,79 1908,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,79 288,79\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"1370\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1382\" y=\"75\" class=\"nm\">action_items_table</text><text x=\"1382\" y=\"92\" class=\"tp\">AgentResultToDataFrame</text></g><g class=\"node\"><rect x=\"1100\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"75\" class=\"nm\">meeting_actions</text><text x=\"1112\" y=\"92\" class=\"tp\">AgenticPipeline</text></g><g class=\"node\"><rect x=\"830\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"75\" class=\"nm\">new_transcripts</text><text x=\"842\" y=\"92\" class=\"tp\">DatabaseQuery</text></g><g class=\"node\"><rect x=\"560\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"75\" class=\"nm\">transcripts_to_snowflake</text><text x=\"572\" y=\"92\" class=\"tp\">DataframeToSnowflake</text></g><g class=\"node\"><rect x=\"1640\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1652\" y=\"75\" class=\"nm\">action_items_to_snowflake</text><text x=\"1652\" y=\"92\" class=\"tp\">DataframeToSnowflake</text></g><g class=\"node demo\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">meeting_action_items</text><text x=\"32\" y=\"58\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"1910\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1922\" y=\"75\" class=\"nm\">demo_site_meeting_notes_to_…</text><text x=\"1922\" y=\"92\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"290\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"75\" class=\"nm\">meeting_transcripts</text><text x=\"302\" y=\"92\" class=\"tp\">GoogleDriveDocuments</text></g><g class=\"node\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">cron */15 * * * *</text><text x=\"32\" y=\"126\" class=\"tp\">CronSchedule</text></g></svg>",
+ "alsoInProject": [
+  "AtlassianMcpServer",
+  "SnowflakeResource"
+ ],
+ "components": [
+  {
+   "name": "Snowflake Resource",
+   "why": "One shared Snowflake connection (ANALYTICS.MEETINGS) used by every Snowflake sink in the project."
+  },
+  {
+   "name": "Google Drive Documents",
+   "why": "Reads each transcript in the Drive folder as one row (doc_id, title, content, url, updated_at, content_hash)."
+  },
+  {
+   "name": "DataFrame to Snowflake",
+   "why": "Upserts transcripts by doc_id into ANALYTICS.MEETINGS.TRANSCRIPTS; the same component also writes the action-items table."
+  },
+  {
+   "name": "Database Query",
+   "why": "Selects only transcripts that have no ACTION_ITEMS rows yet, so each transcript is processed once and Jira never gets duplicates."
+  },
+  {
+   "name": "Atlassian MCP Server",
+   "why": "Gives the agent Jira tools (user lookup, JQL search, create issue) over Atlassian's hosted MCP, authenticated with an API token."
+  },
+  {
+   "name": "Agentic Pipeline",
+   "why": "Extract action items, create the Jira tickets through the MCP tools, then structure the results. Each step is an asset with prompt version, cost and token metadata."
+  },
+  {
+   "name": "Agent Result to DataFrame",
+   "why": "Turns the final JSON rows into a DataFrame (one row per action item, stamped with run_id) for the Snowflake sink."
+  },
+  {
+   "name": "DataFrame to Snowflake",
+   "why": "Appends extracted items with their Jira keys to ANALYTICS.MEETINGS.ACTION_ITEMS. The rows also serve as the 'processed' marker for new_transcripts."
+  },
+  {
+   "name": "CronSchedule",
+   "why": "Polls the Drive folder every 15 minutes and runs the whole chain; a tick is skipped while the previous run is still going."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Google Cloud service account (Drive)",
+   "envVar": "GOOGLE_DRIVE_CREDENTIALS",
+   "why": "Read the Meetings/Transcripts folder; share the folder with the service account."
+  },
+  {
+   "service": "Anthropic",
+   "envVar": "ANTHROPIC_API_KEY",
+   "why": "Action-item extraction and Jira ticket agent."
+  },
+  {
+   "service": "Atlassian (Jira)",
+   "envVar": "ATLASSIAN_API_TOKEN",
+   "why": "API token, plus ATLASSIAN_EMAIL, for the Atlassian MCP server; project OPS access."
+  },
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_PASSWORD",
+   "why": "Store transcripts, items and Jira keys; also SNOWFLAKE_ACCOUNT, SNOWFLAKE_USER and SNOWFLAKE_SQLALCHEMY_URL."
+  }
+ ],
+ "assumptions": [
+  "Placeholders to replace: `<MEETINGS_TRANSCRIPTS_FOLDER_ID>` (you left it blank; the Drive component takes a folder ID, not the path Meetings/Transcripts) and the Snowflake `warehouse: COMPUTE_WH`.",
+  "The registry has no Drive-arrival sensor, so this polls every 15 minutes. 'New' means a transcript with no ACTION_ITEMS row yet. Transcripts with no action items get a `no_action_items` row so they aren't reprocessed. At most 5 new transcripts are handled per tick.",
+  "Run once before the first tick: `CREATE TABLE IF NOT EXISTS ANALYTICS.MEETINGS.ACTION_ITEMS (doc_id STRING, kind STRING, owner STRING, due_date STRING, description STRING, jira_key STRING, assigned STRING, run_id STRING, partition_key STRING, materialized_at TIMESTAMP, asset_key STRING)`. Otherwise the anti-join query fails on the first tick.",
+  "I wrote the agentic_pipeline `source` fields (`kind: upstream_asset`, `asset_key`) and the step arguments (`max_iterations`, `output_schema`, `inputs`) without a schema to check them against. Run `dg check defs` and the `agentic_pipeline_authoring_tools` `validate_pipeline` tool before the first live run. Setting `mode: extract` on agent_result_to_dataframe against the `{rows: [...]}` output also needs a quick check.",
+  "Auth: SNOWFLAKE_SQLALCHEMY_URL is the SQLAlchemy URL used by the anti-join query. Atlassian MCP needs an org admin to enable token-based MCP auth. The agent is limited to project OPS and checks for an existing issue with label `transcript-<doc_id>` before creating one. Env vars must also be set in Dagster+ if you deploy.",
+  "Cut for brevity: Slack failure alerts (add failure_alert_sensor if wanted) and any human approval step, since you didn't ask for one. Cost, tokens and prompt version/hash appear as `agentic_step_*` and `agentic_prompt_version` metadata on each pipeline asset, with a $2/run budget cap."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/06-meeting-notes-to-tasks/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/06-meeting-notes-to-tasks/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/8jghAVqGv-VzC7YnbsOgsw"
+}

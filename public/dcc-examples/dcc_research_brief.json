@@ -1,0 +1,126 @@
+{
+ "n": 13,
+ "title": "Multi-source research brief",
+ "theme": "Agents grounded in your data and tools",
+ "useCase": "Answers and decisions that use your own documents, warehouse tables and tools, with citations, guardrails and approvals, instead of a model's memory.",
+ "summary": "Each new row in sales.brief_requests becomes a dynamic partition. For that partition the pipeline gathers Tavily news and funding results, open Salesforce opportunities and past activity from Snowflake, and Neo4j customer/partner relationships. Claude drafts a cited brief, the requester edits and approves it on a Vercel review page, and the approved brief is emailed to them.",
+ "diagramSvg": "<svg viewBox=\"0 0 3490 362\" width=\"3490\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M1850,181 C1880.0,181 1880.0,181 1908,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1850,181 C2150.0,181 2150.0,181 2448,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1310,181 C1475.0,181 1475.0,181 1638,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1310,181 C1610.0,181 1610.0,181 1908,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1310,181 C1880.0,181 1880.0,181 2448,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1310,181 C1340.0,181 1340.0,181 1368,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1310,181 C1745.0,181 1745.0,181 2178,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,113 C530.0,113 530.0,181 558,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,113 C1205.0,113 1205.0,181 1908,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,113 C530.0,113 530.0,249 558,249\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,113 C530.0,113 530.0,317 558,317\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,45 C800.0,45 800.0,181 828,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,113 C800.0,113 800.0,181 828,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,181 C800.0,181 800.0,181 828,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M2120,181 C2285.0,181 2285.0,181 2448,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M2120,181 C2150.0,181 2150.0,181 2178,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1040,181 C1070.0,181 1070.0,181 1098,181\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,147 C1745.0,147 1745.0,181 3258,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M2660,181 C2690.0,181 2690.0,181 2718,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M2660,181 C2825.0,181 2825.0,181 2988,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1580,181 C1610.0,181 1610.0,181 1638,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1580,181 C2015.0,181 2015.0,181 2448,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,181 C530.0,181 530.0,181 558,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,249 C530.0,249 530.0,45 558,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,249 C530.0,249 530.0,113 558,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M2390,181 C2420.0,181 2420.0,181 2448,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M2930,181 C2960.0,181 2960.0,181 2988,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,249 C800.0,249 800.0,181 828,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,317 C800.0,317 800.0,181 828,181\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M3200,181 C3230.0,181 3230.0,181 3258,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,215 C260.0,215 260.0,113 288,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,215 C260.0,215 260.0,181 288,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,215 C260.0,215 260.0,249 288,249\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"1640\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1652\" y=\"177\" class=\"nm\">brief_approved_df</text><text x=\"1652\" y=\"194\" class=\"tp\">AgentResultToDataFrame</text></g><g class=\"node\"><rect x=\"1100\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"177\" class=\"nm\">brief</text><text x=\"1112\" y=\"194\" class=\"tp\">AgenticPipeline</text></g><g class=\"node\"><rect x=\"290\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"109\" class=\"nm\">brief_request</text><text x=\"302\" y=\"126\" class=\"tp\">DatabaseQuery</text></g><g class=\"node\"><rect x=\"560\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"41\" class=\"nm\">sf_open_opportunities</text><text x=\"572\" y=\"58\" class=\"tp\">DatabaseQuery</text></g><g class=\"node\"><rect x=\"560\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"109\" class=\"nm\">sf_past_activity</text><text x=\"572\" y=\"126\" class=\"tp\">DatabaseQuery</text></g><g class=\"node\"><rect x=\"560\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"177\" class=\"nm\">graph_for_request</text><text x=\"572\" y=\"194\" class=\"tp\">DataframeJoin</text></g><g class=\"node\"><rect x=\"1910\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1922\" y=\"177\" class=\"nm\">brief_email_rows</text><text x=\"1922\" y=\"194\" class=\"tp\">DataframeJoin</text></g><g class=\"node\"><rect x=\"830\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"177\" class=\"nm\">brief_evidence</text><text x=\"842\" y=\"194\" class=\"tp\">DataframeUnion</text></g><g class=\"node demo\"><rect x=\"20\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"143\" class=\"nm\">demo_sample_rows</text><text x=\"32\" y=\"160\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"3260\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"3272\" y=\"177\" class=\"nm\">demo_site</text><text x=\"3272\" y=\"194\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"2450\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"2462\" y=\"177\" class=\"nm\">brief_review</text><text x=\"2462\" y=\"194\" class=\"tp\">HitlSiteGate</text></g><g class=\"node\"><rect x=\"1370\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1382\" y=\"177\" class=\"nm\">brief_approved</text><text x=\"1382\" y=\"194\" class=\"tp\">HumanApprovalGate</text></g><g class=\"node\"><rect x=\"290\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"177\" class=\"nm\">graph_relationships</text><text x=\"302\" y=\"194\" class=\"tp\">Neo4jReader</text></g><g class=\"node\"><rect x=\"290\" y=\"224\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"245\" class=\"nm\">sf_raw</text><text x=\"302\" y=\"262\" class=\"tp\">SalesforceIngestion</text></g><g class=\"node\"><rect x=\"2180\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"2192\" y=\"177\" class=\"nm\">brief_email</text><text x=\"2192\" y=\"194\" class=\"tp\">SmtpSendAsset</text></g><g class=\"node\"><rect x=\"2720\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"2732\" y=\"177\" class=\"nm\">brief_review_site</text><text x=\"2732\" y=\"194\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"2990\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"3002\" y=\"177\" class=\"nm\">brief_review_publish</text><text x=\"3002\" y=\"194\" class=\"tp\">StaticSitePublish</text></g><g class=\"node\"><rect x=\"560\" y=\"224\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"245\" class=\"nm\">web_news</text><text x=\"572\" y=\"262\" class=\"tp\">TavilyIngestion</text></g><g class=\"node\"><rect x=\"560\" y=\"292\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"313\" class=\"nm\">web_funding</text><text x=\"572\" y=\"330\" class=\"tp\">TavilyIngestion</text></g><g class=\"node\"><rect x=\"20\" y=\"190\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"211\" class=\"nm\">brief_requests_monitor</text><text x=\"32\" y=\"228\" class=\"tp\">SQLMonitorSensor</text></g></svg>",
+ "alsoInProject": [
+  "AssetJob"
+ ],
+ "components": [
+  {
+   "name": "SQL Monitor",
+   "why": "Watches sales.brief_requests and registers each new request_id as a dynamic partition, launching one pipeline run per request."
+  },
+  {
+   "name": "AssetJob",
+   "why": "Defines the partitioned job the sensor launches for each request, covering evidence gathering, drafting and review posting."
+  },
+  {
+   "name": "Salesforce Ingestion",
+   "why": "One component lands Account, Opportunity and Task incrementally into ANALYTICS.BRIEFS in Snowflake through dlt, with no separate sink."
+  },
+  {
+   "name": "Neo4j Reader",
+   "why": "Reads Organization relationships to customer and partner nodes from the knowledge graph."
+  },
+  {
+   "name": "Database Query",
+   "why": "Reads the request row and builds the per-request Salesforce evidence by joining the landed tables to the request's company name."
+  },
+  {
+   "name": "Tavily Search Ingestion",
+   "why": "Runs web searches per request for recent news and funding, returning rows that carry request_id for joining and citation."
+  },
+  {
+   "name": "DataFrame Join",
+   "why": "Matches graph relationships to the request by company name, and later attaches the requester's email to the approved brief."
+  },
+  {
+   "name": "DataFrame Union",
+   "why": "Stacks web, Salesforce and graph evidence into one table where each row has a source_type and a url or source_ref to cite."
+  },
+  {
+   "name": "Agentic Pipeline",
+   "why": "One LLM step writes the cited one-page brief; prompt version, model, tokens and cost are emitted as asset metadata automatically."
+  },
+  {
+   "name": "HITL Site Gate",
+   "why": "Files the draft on a Vercel review page where the requester edits and approves, then writes the approval token and re-runs the gate and email."
+  },
+  {
+   "name": "Human Approval Gate",
+   "why": "Passes the brief downstream only with an approval token, substituting the reviewer's edited text."
+  },
+  {
+   "name": "Agent Result to DataFrame",
+   "why": "Turns the approved brief dict into a DataFrame row stamped with the partition key so it can join back to the requester."
+  },
+  {
+   "name": "Smtp Send Asset",
+   "why": "Emails the approved brief to the requester via SMTP using env-var credentials."
+  },
+  {
+   "name": "Static Site",
+   "why": "Builds the hitl review-queue site (approve, reject, edit, audit trail) that reads the Postgres table hitl_site_gate writes."
+  },
+  {
+   "name": "Static Site Publish",
+   "why": "Hosts the review site on Vercel with company sign-in and passes the Postgres URL to the page's functions."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Anthropic",
+   "envVar": "ANTHROPIC_API_KEY",
+   "why": "claude-sonnet-5-5 writes the brief"
+  },
+  {
+   "service": "Tavily",
+   "envVar": "TAVILY_API_KEY",
+   "why": "Web search for news and funding"
+  },
+  {
+   "service": "Salesforce",
+   "envVar": "SALESFORCE_PASSWORD",
+   "why": "Also SALESFORCE_USERNAME and SALESFORCE_SECURITY_TOKEN, for opportunities and activity"
+  },
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_URL",
+   "why": "Request table and landed Salesforce data"
+  },
+  {
+   "service": "Neo4j",
+   "envVar": "NEO4J_URI",
+   "why": "Also NEO4J_USERNAME and NEO4J_PASSWORD, for the relationship graph"
+  },
+  {
+   "service": "Vercel",
+   "envVar": "VERCEL_TOKEN",
+   "why": "Hosts the review site; sign-in needs SIGNIN_CLIENT_ID, SIGNIN_CLIENT_SECRET and SIGNIN_SESSION_SECRET (Google OAuth app)"
+  },
+  {
+   "service": "Neon (Postgres)",
+   "envVar": "HITL_DATABASE_URL",
+   "why": "Stores review requests and the audit trail"
+  },
+  {
+   "service": "SMTP provider",
+   "envVar": "SMTP_PASSWORD",
+   "why": "Also SMTP_HOST and SMTP_USER, to email the approved brief"
+  }
+ ],
+ "assumptions": [
+  "`brief_review_posted` is the asset HITL Site Gate emits for `asset_name: brief_review`. The approval gate has no `deps` on it because the gate only runs after a decision, when the watcher re-runs it.",
+  "Not verified: the agentic_pipeline `source: {kind: upstream_asset, asset_key: ...}` field names and the approval-gate behaviour on a reject token. Run `dg check defs` or `validate_pipeline`, and test a rejection, because the email asset must not send after a reject.",
+  "Components are sequenced by dynamic partitions keyed by request_id. SNOWFLAKE_URL must be a Snowflake URL for database ANALYTICS that also resolves `sales.brief_requests`. It is shared by dlt, SQLAlchemy and the sensor.",
+  "The Neo4j query is unfiltered and is joined to the request on exact company_name. Salesforce matching uses a case-insensitive Account.name. Fuzzy matching and a per-company Cypher filter are not included.",
+  "The Salesforce and Neo4j refresh schedule was cut to stay within the component limit. Add a `cron_schedule` over sf_raw_account, sf_raw_opportunity, sf_raw_task and graph_relationships, e.g. every 4h, and materialize them once before the first request. A Slack failure alert (`failure_alert_sensor`) was also left out.",
+  "Placeholders to replace: yourcompany.com, the S3 bucket `brief-approvals` (default AWS credential chain), the Vercel project name, and the SMTP provider behind SMTP_HOST/SMTP_USER/SMTP_PASSWORD. The approved text is emailed as plain-text markdown."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/13-multi-source-research-brief/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/13-multi-source-research-brief/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/nmiyhRMPPjeT39FJsukf8A"
+}

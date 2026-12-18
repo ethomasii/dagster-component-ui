@@ -1,0 +1,119 @@
+{
+ "n": 37,
+ "title": "Weekly exec brief with verified numbers only",
+ "theme": "Verified answers",
+ "useCase": "Numbers an agent states are re-run against the data before anyone reads them; anything that doesn't match is rejected and shown with the reason.",
+ "summary": "The scaffold has Snowflake metric rows, a Claude step that must pass each number through Checkpoint, and a human review on a signed-in Vercel site that runs only when a number fails. The brief goes out by SMTP only when the final step says every remaining number is accepted. You didn't give the metric definitions or approvers, so those are placeholders, and a few `agentic_pipeline` step fields need checking on the first run (listed in assumptions).",
+ "diagramSvg": "<svg viewBox=\"0 0 1870 226\" width=\"1870\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M1040,45 C1070.0,45 1070.0,79 1098,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,113 C800.0,113 800.0,45 828,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,113 C800.0,113 800.0,113 828,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,113 C935.0,113 935.0,79 1098,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,113 C800.0,113 800.0,181 828,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,113 C1070.0,113 1070.0,79 1368,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,113 C935.0,113 935.0,147 1098,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,113 C1070.0,113 1070.0,147 1368,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,113 C530.0,113 530.0,113 558,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,113 C665.0,113 665.0,113 828,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,45 C935.0,45 935.0,113 1638,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1310,79 C1340.0,79 1340.0,79 1368,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1040,181 C1070.0,181 1070.0,147 1098,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1310,147 C1340.0,147 1340.0,147 1368,147\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1580,79 C1610.0,79 1610.0,113 1638,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1580,147 C1610.0,147 1610.0,113 1638,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,113 288,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,181 C260.0,181 260.0,113 288,113\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"830\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"41\" class=\"nm\">exec_brief_row</text><text x=\"842\" y=\"58\" class=\"tp\">AgentResultToDataFrame</text></g><g class=\"node\"><rect x=\"560\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"109\" class=\"nm\">exec_brief</text><text x=\"572\" y=\"126\" class=\"tp\">AgenticPipeline</text></g><g class=\"node\"><rect x=\"830\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"109\" class=\"nm\">check on exec_metric</text><text x=\"842\" y=\"126\" class=\"tp\">Checkpoint</text></g><g class=\"node\"><rect x=\"290\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"109\" class=\"nm\">weekly_metrics</text><text x=\"302\" y=\"126\" class=\"tp\">DatabaseQuery</text></g><g class=\"node demo\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">demo_weekly_exec_brief_with…</text><text x=\"32\" y=\"58\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"1640\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1652\" y=\"109\" class=\"nm\">demo_weekly_exec_brief_with…</text><text x=\"1652\" y=\"126\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"1100\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"75\" class=\"nm\">exec_brief_to_send</text><text x=\"1112\" y=\"92\" class=\"tp\">Filter</text></g><g class=\"node\"><rect x=\"830\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"177\" class=\"nm\">exec_brief_review</text><text x=\"842\" y=\"194\" class=\"tp\">HitlSiteGate</text></g><g class=\"node\"><rect x=\"1370\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1382\" y=\"75\" class=\"nm\">exec_brief_email</text><text x=\"1382\" y=\"92\" class=\"tp\">SmtpSendAsset</text></g><g class=\"node\"><rect x=\"1100\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"143\" class=\"nm\">exec_brief_review_site</text><text x=\"1112\" y=\"160\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"1370\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1382\" y=\"143\" class=\"nm\">exec_brief_review_publish</text><text x=\"1382\" y=\"160\" class=\"tp\">StaticSitePublish</text></g><g class=\"node\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">exec_brief_email_trigger</text><text x=\"32\" y=\"126\" class=\"tp\">AssetToJobTriggerSensor</text></g><g class=\"node\"><rect x=\"20\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"177\" class=\"nm\">cron 0 6 * * 1</text><text x=\"32\" y=\"194\" class=\"tp\">CronSchedule</text></g></svg>",
+ "alsoInProject": [
+  "AssetJob",
+  "FailureAlertSensor"
+ ],
+ "components": [
+  {
+   "name": "Database Query",
+   "why": "Reads last week's five metrics from one Snowflake view that holds your definitions, so the agent never computes anything itself."
+  },
+  {
+   "name": "Checkpoint",
+   "why": "Re-verifies every number the agent cites against a fresh Snowflake query, records artifacts in S3, and blocks the brief asset unless this run has an accepted artifact."
+  },
+  {
+   "name": "Agentic Pipeline",
+   "why": "One pipeline: verify each number via Checkpoint, park for human review only on failures, re-verify the final set, then write the one-page brief with prompt version, tokens and cost logged as metadata."
+  },
+  {
+   "name": "HITL Site Gate",
+   "why": "Files each parked review into Postgres for the signed-in review site and writes the decision back to the pipeline's approval token."
+  },
+  {
+   "name": "Static Site",
+   "why": "Builds the review queue web page where approvers see the failing artifact and check results, then approve, edit or drop."
+  },
+  {
+   "name": "Static Site Publish",
+   "why": "Hosts the review site on Vercel behind company sign-in."
+  },
+  {
+   "name": "Agent Result to DataFrame",
+   "why": "Turns the final brief step's result into the one-row DataFrame the email sink needs."
+  },
+  {
+   "name": "Filter",
+   "why": "Fails closed: only a row with send_status == 'send' reaches the email, and strict mode errors if the column is missing."
+  },
+  {
+   "name": "Smtp Send Asset",
+   "why": "Emails the brief to the exec list from EXEC_BRIEF_TO / EXEC_BRIEF_FROM, capped at one message per run."
+  },
+  {
+   "name": "AssetJob",
+   "why": "Defines the email job (DataFrame, filter, send) that runs after the brief step finishes, including after a human review resumes it."
+  },
+  {
+   "name": "Asset To Job Trigger Sensor",
+   "why": "Launches the email job whenever the brief step materializes, on the same-week path or after a human review resumes the pipeline."
+  },
+  {
+   "name": "CronSchedule",
+   "why": "Starts the metrics pull and pipeline every Monday at 6am ET."
+  },
+  {
+   "name": "Failure Alert Sensor",
+   "why": "Posts to Slack when the metrics pull, the brief, the Checkpoint gate or the email fails."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Anthropic",
+   "envVar": "ANTHROPIC_API_KEY",
+   "why": "Claude runs the verify, resolve and brief steps"
+  },
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_SQLALCHEMY_URL",
+   "why": "Metric rows and Checkpoint re-verification (snowflake-sqlalchemy URL)"
+  },
+  {
+   "service": "AWS S3",
+   "envVar": "AWS_ACCESS_KEY_ID",
+   "why": "Checkpoint ledger and approval token storage"
+  },
+  {
+   "service": "Vercel",
+   "envVar": "VERCEL_TOKEN",
+   "why": "Hosts the review site"
+  },
+  {
+   "service": "Neon (Postgres)",
+   "envVar": "HITL_DATABASE_URL",
+   "why": "Review requests and audit trail shared by Dagster and the site"
+  },
+  {
+   "service": "Google OAuth client (sign-in)",
+   "envVar": "SIGNIN_CLIENT_ID",
+   "why": "Company sign-in on the review site (also SIGNIN_CLIENT_SECRET, SIGNIN_SESSION_SECRET)"
+  },
+  {
+   "service": "SMTP provider",
+   "envVar": "SMTP_PASSWORD",
+   "why": "Sends the brief (also SMTP_HOST, SMTP_USERNAME, EXEC_BRIEF_FROM, EXEC_BRIEF_TO)"
+  },
+  {
+   "service": "Slack app",
+   "envVar": "SLACK_BOT_TOKEN",
+   "why": "Failure alerts"
+  }
+ ],
+ "assumptions": [
+  "Placeholders to replace: the view ANALYTICS.EXEC_BRIEF.WEEKLY_METRICS_V (you give the real tables and definitions for revenue, net new customers, churn, NRR and support backlog; one row per metric per week_start, Monday start), <your-bucket>, <your-domain>.com, the approver email(s) and the Slack channel ID <C0123ABCDEF>. Checkpoint re-queries that same view, so it catches transcription and drift but not a wrong definition.",
+  "Defaults used: env vars EXEC_BRIEF_TO and EXEC_BRIEF_FROM, ledger at s3://<your-bucket>/exec-brief-ledger, Monday 6am America/New_York. All assets are unpartitioned; each review is keyed by its fingerprint with a 72h max age.",
+  "Check these on the first run with `agentic_pipeline_authoring_tools` validate_pipeline: the `source.asset_key` name, whether `{ledger}` fills in the approve summary, whether the review step's `when` reads `review_needed` as a top-level field of the ledger step, and whether the reviewer's choice/answer reaches `resolve` through the `review` input. The send filter runs in strict mode, so a wrong `send_status` column name fails closed instead of sending.",
+  "Fix and resubmit: the reviewer's instruction goes to `resolve`, which resubmits every remaining number through Checkpoint. A fix has to reproduce from Snowflake, so correct the definition in the view first. Drop removes the metric. The gate counts only this run's artifacts, which is why `resolve` re-verifies all of them.",
+  "The email is a separate job fired by the sensor on `exec_brief_ready`. Checkpoint's blocking check can't stop that cross-run job, so the Filter on `send_status == 'send'` is the real send guard. `send_status` is set by the final step, so spot-check it. Judge verifiers are off, so every LLM call is the pipeline's own, with prompt version, model, tokens and cost on the asset metadata.",
+  "The review site needs a Postgres URL (HITL_DATABASE_URL, e.g. Neon), a Google OAuth client for sign-in, and Vercel and AWS credentials. The Snowflake URL goes in SNOWFLAKE_SQLALCHEMY_URL (snowflake-sqlalchemy format)."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/37-weekly-exec-brief-with-verified-numbers-only/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/37-weekly-exec-brief-with-verified-numbers-only/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/1_FzpN-5_AYmiH37qz9wnQ"
+}

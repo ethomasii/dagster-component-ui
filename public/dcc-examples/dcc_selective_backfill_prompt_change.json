@@ -1,0 +1,66 @@
+{
+ "n": 25,
+ "title": "Selective backfill after a prompt change",
+ "theme": "Lineage and recovery for agent decisions",
+ "useCase": "When a source turns out stale or wrong, find which agent outputs used it, reprocess only those, and resume failed runs without paying for the finished steps again.",
+ "summary": "Nothing was returned for the Snowflake table or the Slack channel, so I used sample values (TICKETS_DB.SUPPORT.TICKETS, C0123ABCDEF) that you must replace. The project has a daily-partitioned `ticket_summary` (v3 prompt, Haiku). A Snowflake ledger plus a per-day `MAX(updated_at)` check classifies each of the last 12 months as stale (input changed or prompt v2) or skipped.",
+ "diagramSvg": "<svg viewBox=\"0 0 1870 226\" width=\"1870\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M230,45 C260.0,45 260.0,79 288,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,113 C800.0,113 800.0,113 828,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,147 288,147\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,181 C935.0,181 935.0,113 1638,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,79 C530.0,79 530.0,113 558,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,79 C665.0,79 665.0,113 828,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,147 C800.0,147 800.0,113 1098,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,147 C665.0,147 665.0,113 828,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1310,113 C1340.0,113 1340.0,113 1368,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1040,113 C1070.0,113 1070.0,113 1098,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1040,113 C1205.0,113 1205.0,113 1368,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1580,113 C1610.0,113 1610.0,113 1638,113\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">tickets_by_day</text><text x=\"32\" y=\"58\" class=\"tp\">DatabaseQuery</text></g><g class=\"node\"><rect x=\"560\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"109\" class=\"nm\">ticket_summary_ledger</text><text x=\"572\" y=\"126\" class=\"tp\">DatabaseQuery</text></g><g class=\"node\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">ticket_input_freshness</text><text x=\"32\" y=\"126\" class=\"tp\">DatabaseQuery</text></g><g class=\"node demo\"><rect x=\"20\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"177\" class=\"nm\">demo_selective_backfill_pro…</text><text x=\"32\" y=\"194\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"1640\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1652\" y=\"109\" class=\"nm\">demo_selective_backfill_pro…</text><text x=\"1652\" y=\"126\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"290\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"75\" class=\"nm\">ticket_summary</text><text x=\"302\" y=\"92\" class=\"tp\">LitellmBatchCompletion</text></g><g class=\"node\"><rect x=\"290\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"143\" class=\"nm\">backfill_plan</text><text x=\"302\" y=\"160\" class=\"tp\">PythonAsset</text></g><g class=\"node\"><rect x=\"1100\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"109\" class=\"nm\">backfill_plan_text</text><text x=\"1112\" y=\"126\" class=\"tp\">PythonAsset</text></g><g class=\"node\"><rect x=\"830\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"109\" class=\"nm\">ticket_summary_backfill</text><text x=\"842\" y=\"126\" class=\"tp\">PythonAsset</text></g><g class=\"node\"><rect x=\"1370\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1382\" y=\"109\" class=\"nm\">backfill_approval</text><text x=\"1382\" y=\"126\" class=\"tp\">SlackApprovalGate</text></g></svg>",
+ "alsoInProject": [
+  "SnowflakeResource"
+ ],
+ "components": [
+  {
+   "name": "Snowflake Resource",
+   "why": "Registers the Snowflake connection that the ledger sink writes through; credentials come from env vars only."
+  },
+  {
+   "name": "Database Query",
+   "why": "Three instances: daily ticket source, the summary ledger written via sinks, and a SQL-side staleness classifier covering both rules (prompt v2, input changed)."
+  },
+  {
+   "name": "Litellm Batch Completion",
+   "why": "Runs the v3 summary prompt per ticket with Claude Haiku on daily partitions; it tracks cost per run."
+  },
+  {
+   "name": "Python Asset",
+   "why": "Builds the stale-partition plan, the dry-run text, and the backfill launcher that waits for the backfill and reports count, skips and cost."
+  },
+  {
+   "name": "Slack Approval Gate",
+   "why": "Human-in-the-loop step: posts the dry-run counts to Slack, and only an approval reaction launches the backfill; a rejection launches nothing."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_PASSWORD",
+   "why": "Ticket source, summary ledger and staleness queries"
+  },
+  {
+   "service": "Anthropic",
+   "envVar": "ANTHROPIC_API_KEY",
+   "why": "Claude Haiku ticket summaries"
+  },
+  {
+   "service": "Slack app",
+   "envVar": "SLACK_BOT_TOKEN",
+   "why": "Approval gate and backfill report"
+  },
+  {
+   "service": "Dagster+ user token",
+   "envVar": "DAGSTER_PLUS_USER_TOKEN",
+   "why": "Launch and monitor the backfill, read per-partition cost metadata"
+  }
+ ],
+ "assumptions": [
+  "Replace the sample values you didn't supply: table TICKETS_DB.SUPPORT.TICKETS (and its TICKET_SUMMARY_LEDGER), Slack channel C0123ABCDEF (the ID is at the bottom of the channel's details), approver user U0123ABCDEF, and the warehouse/role/database/schema.",
+  "Assumed `created_at` exists and defines each ticket's daily partition, alongside the `ticket_id`, `body`, `updated_at` you gave. Changed input = `MAX(updated_at)` for that day is later than the ledger's `summarized_at`.",
+  "`litellm_batch_completion` has no `prompt_version` metadata field, so v3 is stamped as an asset tag plus a ledger row (day, prompt_version, model, summarized_at). Seed the ledger once with historical partitions as `v2`; partitions with no ledger row count as skipped. For native per-run prompt-version, model, token and cost metadata, swap in `agentic_pipeline` (`version: v3`); I couldn't verify its source fields here.",
+  "Backfill launch, polling and cost summing use Dagster+ GraphQL (`launchPartitionBackfill`, `latestMaterializationByPartition`). These queries are unvalidated against your deployment. The `cost_usd` and `tokens` metadata labels are assumed, so check the labels `ticket_summary` actually emits.",
+  "I replaced Per Partition Backfill Job, Python Callable Job and Slack Notification Job with python_asset logic, because the partition list is computed at run time. Install `snowflake-sqlalchemy` and `requests` for the code location. Add `ticket_summary_ledger` to your daily job so new partitions get ledger rows.",
+  "Env vars: SNOWFLAKE_SQLALCHEMY_URL, SNOWFLAKE_ACCOUNT, SNOWFLAKE_USER, SNOWFLAKE_PASSWORD, ANTHROPIC_API_KEY, SLACK_BOT_TOKEN, DAGSTER_PLUS_GRAPHQL_URL, DAGSTER_PLUS_USER_TOKEN. The bot polls the channel and must be invited to it."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/25-selective-backfill-after-a-prompt-change/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/25-selective-backfill-after-a-prompt-change/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/b9lChR2_TpEDVk4N1u6xoQ"
+}

@@ -1,0 +1,74 @@
+{
+ "n": 21,
+ "title": "Human approval mid-backfill",
+ "theme": "Running AI in production",
+ "useCase": "What changes when AI runs every day: partitions and backfills, swapping a model safely, cost caps, human approval in the middle of a backfill, and evaluations stored as data.",
+ "summary": "You left the input table, Slack channel and approver IDs blank again. I built the full scaffold with those as clearly marked placeholders to replace before the first run. Each of the 12 daily partitions is scored by an LLM and staged in Snowflake.",
+ "diagramSvg": "<svg viewBox=\"0 0 2140 158\" width=\"2140\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M770,79 C800.0,79 800.0,79 828,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,79 C1205.0,79 1205.0,79 1638,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,45 C530.0,45 530.0,79 558,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1580,79 C1610.0,79 1610.0,79 1638,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1310,79 C1340.0,79 1340.0,79 1368,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1040,79 C1070.0,79 1070.0,79 1098,79\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,45 C1070.0,45 1070.0,79 1908,79\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1850,79 C1880.0,79 1880.0,79 1908,79\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M500,113 C1205.0,113 1205.0,79 1908,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,45 288,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,113 288,113\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"560\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"75\" class=\"nm\">fraud_scores_new</text><text x=\"572\" y=\"92\" class=\"tp\">AgentResultToDataFrame</text></g><g class=\"node\"><rect x=\"290\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"41\" class=\"nm\">fraud_score</text><text x=\"302\" y=\"58\" class=\"tp\">AgenticPipeline</text></g><g class=\"node\"><rect x=\"1370\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1382\" y=\"75\" class=\"nm\">fraud_review</text><text x=\"1382\" y=\"92\" class=\"tp\">AgenticPipeline</text></g><g class=\"node\"><rect x=\"1100\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"75\" class=\"nm\">fraud_drift</text><text x=\"1112\" y=\"92\" class=\"tp\">DatabaseQuery</text></g><g class=\"node\"><rect x=\"830\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"75\" class=\"nm\">fraud_scores_staging</text><text x=\"842\" y=\"92\" class=\"tp\">DataframeToSnowflake</text></g><g class=\"node\"><rect x=\"1640\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1652\" y=\"75\" class=\"nm\">fraud_scores_publish</text><text x=\"1652\" y=\"92\" class=\"tp\">DataframeToSnowflake</text></g><g class=\"node demo\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">demo_sample_rows</text><text x=\"32\" y=\"58\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"1910\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1922\" y=\"75\" class=\"nm\">demo_site</text><text x=\"1922\" y=\"92\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"290\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"109\" class=\"nm\">fraud_review_slack</text><text x=\"302\" y=\"126\" class=\"tp\">SlackApprovalGate</text></g><g class=\"node\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">cron 0 7 * * *</text><text x=\"32\" y=\"126\" class=\"tp\">CronSchedule</text></g></svg>",
+ "alsoInProject": [
+  "SnowflakeResource"
+ ],
+ "components": [
+  {
+   "name": "Snowflake Resource",
+   "why": "One shared Snowflake connection, with credentials from env vars, for the staging and publish writes."
+  },
+  {
+   "name": "Agentic Pipeline",
+   "why": "Instance 1 scores each daily partition with the agent and logs prompt version, model, tokens and cost. Instance 2 parks drifted partitions at an approve gate."
+  },
+  {
+   "name": "Agent Result to DataFrame",
+   "why": "Turns the agent's JSON scores into one DataFrame row per transaction, stamped with SCORE_DATE."
+  },
+  {
+   "name": "DataFrame to Snowflake",
+   "why": "Writes new scores to a staging table before the drift check. After approval or no drift, it upserts the same rows into FRAUD_SCORES."
+  },
+  {
+   "name": "Database Query",
+   "why": "Computes the drift in SQL, not with the LLM. It reports mean shift, high-risk counts, a REVIEW_REQUIRED flag and a text histogram for the Slack message."
+  },
+  {
+   "name": "Slack Approval Gate",
+   "why": "Posts each parked partition's drift summary to Slack and writes the decision the pipeline's resume sensor reads. ✅ approves and ❌ skips."
+  },
+  {
+   "name": "CronSchedule",
+   "why": "Runs the whole scoring, drift, review and publish chain for each new day, so each daily run follows the same gate."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_ACCOUNT",
+   "why": "Warehouse for transactions, staging, drift check and FRAUD_SCORES (also SNOWFLAKE_USER, SNOWFLAKE_PASSWORD, SNOWFLAKE_SQLALCHEMY_URL)."
+  },
+  {
+   "service": "Anthropic",
+   "envVar": "ANTHROPIC_API_KEY",
+   "why": "Scoring agent LLM calls."
+  },
+  {
+   "service": "Slack app",
+   "envVar": "SLACK_BOT_TOKEN",
+   "why": "Approval requests and reaction polling (chat:write, reactions:read, channels:history). Invite the bot to the channel."
+  },
+  {
+   "service": "AWS S3",
+   "envVar": "AWS_ACCESS_KEY_ID",
+   "why": "Approval and checkpoint storage for parked partitions (also AWS_SECRET_ACCESS_KEY)."
+  }
+ ],
+ "assumptions": [
+  "Placeholders to replace (you left these blank): <INPUT_DB.SCHEMA.TABLE> and <DATE_COLUMN> in fraud_score's query, Slack channel C0123ABCDEF, approver user IDs U0123ABCDEF, <APPROVALS_BUCKET> (S3), and partition_start 2025-01-01 (a stand-in for 12 months before today, in all instances).",
+  "Table assumptions: FRAUD_SCORES has TXN_ID, SCORE and SCORE_DATE columns. FRAUD_SCORES_STAGING is created in ANALYTICS.FRAUD on first write. The agent sees every column (SELECT *), scores run 0-1, and high risk means score >= 0.8. A day with no baseline rows is published without review. SNOWFLAKE_SQLALCHEMY_URL holds a snowflake:// SQLAlchemy URL.",
+  "Gate flow: the drift math is SQL, not the LLM. A drifted partition parks at `approve` (mode: park) and the run ends, so other partitions keep going. Slack polling resumes it on ✅. ❌ fails that partition, so its publish never runs and the old scores stay. Start the 12-month backfill from the `fraud` group. After an approval, materialize fraud_scores_publish for that partition; auto-publishing after a resume isn't wired up.",
+  "Every scoring step records agentic_prompt_version (v1), model, agentic_step_tokens and agentic_step_cost_usd as asset metadata. policy.budget caps cost at $5 per run. Models are anthropic/claude-sonnet-5-5 for scoring and claude-haiku-5-5 for a trivial triage step that reads the SQL flag.",
+  "The 'chart' is a text histogram inside the Slack message, because the gate posts text only. An image chart would need Report Tools Server plus a slack_reply flow, which I left out. The Slack bot polls the channel, so no public URL is needed.",
+  "Unconfirmed from the docs I could read: agentic_pipeline's source field names (database_url_env_var, asset_key) and the `equals` predicate in `when`. The explode_field `scores` is also my guess at where the scoring step stores its parsed output. Run validate_pipeline from agentic_pipeline_authoring_tools, or `dg check defs`, and adjust before the first backfill."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/21-human-approval-mid-backfill/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/21-human-approval-mid-backfill/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/8VG5lZRberkrOuomD4EnMQ"
+}

@@ -1,0 +1,54 @@
+{
+ "n": 20,
+ "title": "Cost-capped batch",
+ "theme": "Running AI in production",
+ "useCase": "What changes when AI runs every day: partitions and backfills, swapping a model safely, cost caps, human approval in the middle of a backfill, and evaluations stored as data.",
+ "summary": "Four assets plus an hourly schedule: Cloud Documents reads the S3 papers, a budget gate picks only as many unsummarized docs (oldest upload month first) as the remaining $200 month-to-date allows, Litellm Batch Completion summarizes them with a content-hash cache, and a ledger asset records spend and publishes spend-to-date and remaining budget as metadata. When the budget is gone, the gate returns an empty batch, so nothing new is launched and the rest stay pending. On the 1st the month key rolls over and the hourly schedule resumes automatically.",
+ "diagramSvg": "<svg viewBox=\"0 0 1600 158\" width=\"1600\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M500,79 C530.0,79 530.0,79 558,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,79 C800.0,79 800.0,79 1098,79\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,45 C800.0,45 800.0,79 1368,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1040,79 C1070.0,79 1070.0,79 1098,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,79 C800.0,79 800.0,79 828,79\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1310,79 C1340.0,79 1340.0,79 1368,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,79 288,79\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"290\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"75\" class=\"nm\">paper_docs</text><text x=\"302\" y=\"92\" class=\"tp\">CloudDocuments</text></g><g class=\"node demo\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">demo_sample_rows</text><text x=\"32\" y=\"58\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"1370\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1382\" y=\"75\" class=\"nm\">demo_site</text><text x=\"1382\" y=\"92\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"830\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"75\" class=\"nm\">paper_summaries</text><text x=\"842\" y=\"92\" class=\"tp\">LitellmBatchCompletion</text></g><g class=\"node\"><rect x=\"560\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"75\" class=\"nm\">budget_gate</text><text x=\"572\" y=\"92\" class=\"tp\">PythonAsset</text></g><g class=\"node\"><rect x=\"1100\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"75\" class=\"nm\">spend_ledger</text><text x=\"1112\" y=\"92\" class=\"tp\">PythonAsset</text></g><g class=\"node\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">cron 0 * * * *</text><text x=\"32\" y=\"126\" class=\"tp\">CronSchedule</text></g></svg>",
+ "alsoInProject": [],
+ "components": [
+  {
+   "name": "Cloud Documents",
+   "why": "Extracts text from every PDF/doc in s3://research/papers/ with updated_at as the upload timestamp, one row per document."
+  },
+  {
+   "name": "Python Asset",
+   "why": "Budget gate (and, in a second instance, the spend ledger): sizes each batch to the remaining monthly budget, keeping the oldest upload months first and holding the rest pending."
+  },
+  {
+   "name": "Litellm Batch Completion",
+   "why": "Summarizes the gated batch in parallel; logs model, prompt version, tokens and cost as metadata, and the S3 cache means retries/reruns never pay twice."
+  },
+  {
+   "name": "Python Asset",
+   "why": "Spend ledger: appends estimated cost per summarized doc to S3 under the current month and reports spend to date and remaining budget as metadata after every run."
+  },
+  {
+   "name": "CronSchedule",
+   "why": "Hourly tick keeps launching batches until the gate returns empty; the month key rolls over on the 1st so work resumes with no manual step."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "OpenAI",
+   "envVar": "OPENAI_API_KEY",
+   "why": "LLM summaries via LiteLLM"
+  },
+  {
+   "service": "AWS (S3 read/write)",
+   "envVar": "AWS_ACCESS_KEY_ID",
+   "why": "Read papers; write ledger and LLM cache under s3://research/"
+  }
+ ],
+ "assumptions": [
+  "Design choice: the month-to-date budget and pending list live in an S3 ledger (s3://research/_budget/ledger.jsonl), so enforcement spans all runs and is Serverless-safe. The 'partition' is the upload_month column, with the oldest months processed first and the rest shown as pending_by_upload_month metadata. I did not use Dagster monthly partitions because the budget gate needs to see all months at once.",
+  "The budget is enforced before launch, using est_cost_per_doc ($0.001, a conservative gpt-4o-mini estimate for ~3k input tokens). The ledger records token-estimated cost (chars/4 times list price), so spend can drift slightly from the exact llm/cost_usd on paper_summaries. Tune est_cost_per_doc, price_in_per_m and price_out_per_m for your model.",
+  "Hard-cap overshoot is at most one batch's estimation error. Lower max_batch (5000) for a tighter cap.",
+  "Model gpt-4o-mini, prompt_version v1, summaries cached in s3://research/_llm-cache so retries and reruns never pay twice. Bump prompt_version to re-summarize.",
+  "Not included, to keep the scaffold small: a Slack alert when budget_exhausted is true (add slack_message_send or metric_threshold_alert on spend_ledger) and a Snowflake sink for summaries (add dataframe_to_snowflake on paper_summaries). Cloud Documents reads all 50k docs in one asset, so the first run is slow; raise python_asset timeout_seconds if needed.",
+  "Fill in before running: nothing is a placeholder. Credentials come from env vars: OPENAI_API_KEY, AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY (or the default AWS chain). Install s3fs, pdfplumber, litellm and pandas."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/20-cost-capped-batch/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/20-cost-capped-batch/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/5od8xX2dd92_Egk9m3Ha1w"
+}

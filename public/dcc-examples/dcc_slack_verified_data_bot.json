@@ -1,0 +1,96 @@
+{
+ "n": 41,
+ "title": "Slack data bot that only posts verified answers",
+ "theme": "Verified answers",
+ "useCase": "Numbers an agent states are re-run against the data before anyone reads them; anything that doesn't match is rejected and shown with the reason.",
+ "summary": "This scaffold gives you a Slack Q&A bot for #ask-data. Questions land in Snowflake, and an agent answers using governed metrics. A blocking Checkpoint gate stops any answer that fails verification from being posted.",
+ "diagramSvg": "<svg viewBox=\"0 0 1330 294\" width=\"1330\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M500,79 C665.0,79 665.0,113 828,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,79 C530.0,79 530.0,147 558,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,147 C665.0,147 665.0,181 828,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,147 C530.0,147 530.0,215 558,215\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,79 C800.0,79 800.0,113 828,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,45 C665.0,45 665.0,147 1098,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,215 C530.0,215 530.0,79 558,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,215 C800.0,215 800.0,181 828,181\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M770,79 C935.0,79 935.0,147 1098,147\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1040,181 C1070.0,181 1070.0,147 1098,147\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M770,147 C935.0,147 935.0,147 1098,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,79 288,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,147 288,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,215 288,215\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,181 C260.0,181 260.0,79 288,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,181 C260.0,181 260.0,147 288,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,181 C260.0,181 260.0,215 288,215\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,249 C260.0,249 260.0,79 288,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,249 C260.0,249 260.0,147 288,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,249 C260.0,249 260.0,215 288,215\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"290\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"75\" class=\"nm\">ask_data_agent</text><text x=\"302\" y=\"92\" class=\"tp\">AnthropicAgent</text></g><g class=\"node\"><rect x=\"290\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"143\" class=\"nm\">review_draft</text><text x=\"302\" y=\"160\" class=\"tp\">AnthropicAgent</text></g><g class=\"node\"><rect x=\"830\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"109\" class=\"nm\">check on ask_data_answer</text><text x=\"842\" y=\"126\" class=\"tp\">Checkpoint</text></g><g class=\"node\"><rect x=\"560\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"75\" class=\"nm\">analytics_questions</text><text x=\"572\" y=\"92\" class=\"tp\">DataframeToSnowflake</text></g><g class=\"node demo\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">demo_slack_data_bot_that_on…</text><text x=\"32\" y=\"58\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"1100\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"143\" class=\"nm\">demo_slack_data_bot_that_on…</text><text x=\"1112\" y=\"160\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"830\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"177\" class=\"nm\">analyst_review</text><text x=\"842\" y=\"194\" class=\"tp\">SlackApprovalGate</text></g><g class=\"node\"><rect x=\"290\" y=\"190\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"211\" class=\"nm\">slack_questions_raw</text><text x=\"302\" y=\"228\" class=\"tp\">SlackIngestion</text></g><g class=\"node\"><rect x=\"560\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"143\" class=\"nm\">ask_data_reply</text><text x=\"572\" y=\"160\" class=\"tp\">SlackReply</text></g><g class=\"node\"><rect x=\"560\" y=\"190\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"211\" class=\"nm\">analyst_approved_reply</text><text x=\"572\" y=\"228\" class=\"tp\">SlackReply</text></g><g class=\"node\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">cron 0 * * * *</text><text x=\"32\" y=\"126\" class=\"tp\">CronSchedule</text></g><g class=\"node\"><rect x=\"20\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"177\" class=\"nm\">ask_data_rejection_router</text><text x=\"32\" y=\"194\" class=\"tp\">FailedRunAgentSensor</text></g><g class=\"node\"><rect x=\"20\" y=\"224\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"245\" class=\"nm\">ask_data_sensor</text><text x=\"32\" y=\"262\" class=\"tp\">SlackAgentRequestSensor</text></g></svg>",
+ "alsoInProject": [
+  "ContextSqlToolServer",
+  "SlackChatTools"
+ ],
+ "components": [
+  {
+   "name": "Slack Ingestion",
+   "why": "Pulls Slack messages as a DataFrame (no destination) so they can be written to analytics.questions with your existing SNOWFLAKE_* env vars."
+  },
+  {
+   "name": "DataFrame to Snowflake",
+   "why": "Writes the captured questions into the Snowflake questions table with your credential env vars."
+  },
+  {
+   "name": "CronSchedule",
+   "why": "Refreshes the questions table every hour."
+  },
+  {
+   "name": "Slack Agent Request Sensor",
+   "why": "Polls #ask-data and launches the answering agent plus its reply asset for each new question, with no public URL needed."
+  },
+  {
+   "name": "Slack Chat Tools",
+   "why": "Gives the agents get_thread so they read the live question from the run's own Slack tags."
+  },
+  {
+   "name": "Context SQL Tool Server",
+   "why": "Read-only, guard-railed Snowflake access driven by metric and table YAML in your GitHub context repo, so every answer can cite a real metric definition."
+  },
+  {
+   "name": "Checkpoint",
+   "why": "The answer gate: the agent submits an artifact, it is verified, and a blocking check fails the run (so nothing is posted) unless an accepted artifact exists."
+  },
+  {
+   "name": "Anthropic Agent",
+   "why": "Runs the answering agent and the review-draft agent; both use the Slack, SQL and checkpoint tools and carry a prompt_version tag."
+  },
+  {
+   "name": "Slack Reply",
+   "why": "Posts only gate-passed answers into the thread. Its failure watcher posts the 'couldn't verify yet' reply, and a second instance posts analyst-approved answers."
+  },
+  {
+   "name": "Failed Run Agent Sensor",
+   "why": "When an ask-data run fails the gate, it launches the review-draft agent and the approval post, tagged with the original Slack thread."
+  },
+  {
+   "name": "Slack Approval Gate",
+   "why": "The analyst human-in-the-loop step: it posts the corrected draft, and on an approving reaction it launches the run that posts it to the original thread."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Slack app",
+   "envVar": "SLACK_BOT_TOKEN",
+   "why": "Reads #ask-data and the thread, replies, posts approvals and swaps reactions; invite the bot to the channel."
+  },
+  {
+   "service": "Anthropic",
+   "envVar": "ANTHROPIC_API_KEY",
+   "why": "Answering agent, review-draft agent and the Checkpoint judge verifier."
+  },
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_ACCOUNT",
+   "why": "Questions table sink and read-only metric queries (also SNOWFLAKE_USER and SNOWFLAKE_PASSWORD)."
+  },
+  {
+   "service": "GitHub",
+   "envVar": "GITHUB_TOKEN",
+   "why": "Reads the metric and table definitions from the context repo."
+  },
+  {
+   "service": "AWS S3",
+   "envVar": "CHECKPOINT_LEDGER_URI",
+   "why": "Checkpoint artifact ledger (an s3:// URI, for example s3://your-bucket/checkpoints; uses your standard AWS credentials)."
+  }
+ ],
+ "assumptions": [
+  "Placeholders to replace: channel ID C0123ABCDEF (used for #ask-data and for analyst approvals, as you chose), context repo your-org/analytics-context with path context, analyst Slack user ID U0123ANALYST, and the CHECKPOINT_LEDGER_URI env var.",
+  "Rejection flow: the blocking Checkpoint gate fails the run, so slack_reply is skipped and its failure watcher posts the 'couldn't verify yet' reply (it fires for any failed run that carries Slack tags). A failed-run sensor then launches review_draft and the Slack approval post. The Slack approval thread acts as the analyst queue. agent_review_queue is not included: it only reads agentic_pipeline `approve` records. Approval is by reaction, so analysts can't edit the text; use hitl_site_gate if they need to.",
+  "analytics.questions: slack_ingestion reads messages from every channel the bot is in, so invite it only to #ask-data. dataframe_to_snowflake has no schema field. The table is replaced hourly in the user's default schema, so set that to `analytics`. The unfiltered Slack message columns also include replies.",
+  "Checkpoint gaps: numbers_reproduce and context_is_current are skipped. Reproduction via context_sql_tool_server only works on DuckDB, and no live context SHA source is configured. Verification today is metric-definition match (read from the context repo), numbers stated in the answer, and a blocking LLM judge. Add `reproduction_source: {kind: sql, ...}` against your metric store to enforce reproduction.",
+  "LLM logging: each agent carries prompt_version tags and reports model and iterations in its output. I couldn't confirm that anthropic_agent emits token and cost metadata, and no model is pinned (set one if your version exposes the field). If token and cost metadata are missing, move the steps to agentic_pipeline, which records tokens_total and cost_usd per step. The Checkpoint judge is a separate LLM step and its usage is not logged either.",
+  "Context SQL access assumes the component's `warehouse: snowflake` mode, which the README documents but the fetched schema doesn't list; remove or adjust the field if `dg check defs` rejects it. The approved reply reads review_draft's latest value (unpartitioned), so keep concurrent rejections low. The cooldown is 0 so distinct rejections each get routed, capped at 20 per hour."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/41-slack-data-bot-that-only-posts-verified-answers/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/41-slack-data-bot-that-only-posts-verified-answers/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/sK3ZqAdLWn4pR60NTWkwyg"
+}

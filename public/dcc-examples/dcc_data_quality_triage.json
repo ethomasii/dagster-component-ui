@@ -1,0 +1,82 @@
+{
+ "n": 11,
+ "title": "Data-quality triage",
+ "theme": "Agents grounded in your data and tools",
+ "useCase": "Answers and decisions that use your own documents, warehouse tables and tools, with citations, guardrails and approvals, instead of a model's memory.",
+ "summary": "An Event Automation trigger fires on any failed asset check. It opens a dynamic partition keyed by the failing run id and materializes a read-only Claude agent (dagster_instance_tools, GitHub MCP, Dagster+ MCP) that writes a root-cause write-up. That write-up becomes a GitHub issue, and a Slack message goes to #data-incidents.",
+ "diagramSvg": "<svg viewBox=\"0 0 1330 158\" width=\"1330\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M770,79 C800.0,79 800.0,45 828,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,79 C800.0,79 800.0,113 828,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,79 C530.0,79 530.0,79 558,79\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,45 C665.0,45 665.0,79 1098,79\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1040,45 C1070.0,45 1070.0,79 1098,79\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1040,113 C1070.0,113 1070.0,79 1098,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,79 288,79\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"560\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"75\" class=\"nm\">incident_rca_table</text><text x=\"572\" y=\"92\" class=\"tp\">AgentResultToDataFrame</text></g><g class=\"node\"><rect x=\"290\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"75\" class=\"nm\">incident_rca</text><text x=\"302\" y=\"92\" class=\"tp\">AnthropicAgent</text></g><g class=\"node demo\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">dq_incident_writeups</text><text x=\"32\" y=\"58\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"1100\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"75\" class=\"nm\">demo_site_data_quality_tria…</text><text x=\"1112\" y=\"92\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"830\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"41\" class=\"nm\">github_incident_issue</text><text x=\"842\" y=\"58\" class=\"tp\">GitHubIssueUpsert</text></g><g class=\"node\"><rect x=\"830\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"109\" class=\"nm\">slack_incident_notice</text><text x=\"842\" y=\"126\" class=\"tp\">SlackMessageSend</text></g><g class=\"node\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">check_failure_rca</text><text x=\"32\" y=\"126\" class=\"tp\">EventAutomation</text></g></svg>",
+ "alsoInProject": [
+  "DagsterInstanceTools",
+  "GithubResource",
+  "MCPServerResource"
+ ],
+ "components": [
+  {
+   "name": "Event Automation",
+   "why": "Fires on any failed asset check, registers the failing run id as a dynamic partition, and materializes the RCA chain for that partition."
+  },
+  {
+   "name": "Dagster Instance Tools",
+   "why": "Read-only tools for run summary, redacted run logs, asset status and lineage, exposed to the agent as an MCP server."
+  },
+  {
+   "name": "MCP Server Resource",
+   "why": "Registers GitHub's read-only repos MCP toolset once, so the agent can read the last 10 dbt repo commits."
+  },
+  {
+   "name": "Anthropic Agent",
+   "why": "Claude tool-calling loop that investigates the failure and returns a JSON write-up (title, body). It has no write tools."
+  },
+  {
+   "name": "Agent Result to DataFrame",
+   "why": "Parses the agent's JSON answer into a one-row DataFrame with a stable incident_key the issue sink can match on."
+  },
+  {
+   "name": "GitHub Resource",
+   "why": "Shared GitHub credentials for the issue sink."
+  },
+  {
+   "name": "GitHub Issue Upsert",
+   "why": "Files the write-up as a GitHub issue. A re-run for the same failing run updates the issue instead of duplicating it."
+  },
+  {
+   "name": "Slack Message Send",
+   "why": "Posts the incident notice and link to #data-incidents."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Anthropic",
+   "envVar": "ANTHROPIC_API_KEY",
+   "why": "Claude agent for root-cause analysis"
+  },
+  {
+   "service": "GitHub",
+   "envVar": "GITHUB_TOKEN",
+   "why": "Read dbt commits through the MCP and file incident issues (issues:write on the repo)"
+  },
+  {
+   "service": "Dagster+ user token",
+   "envVar": "DAGSTER_API_TOKEN",
+   "why": "Read-only Dagster+ MCP access to check results and materialization metadata"
+  },
+  {
+   "service": "Slack app",
+   "envVar": "SLACK_BOT_TOKEN",
+   "why": "Post incident links to #data-incidents"
+  }
+ ],
+ "assumptions": [
+  "Placeholders to replace: <owner>/<dbt-repo> (the same repo holds the dbt project and receives incident issues), <org> and <deployment> (Dagster+ organization and deployment on Serverless).",
+  "The 'Dagster+ issue' is a GitHub issue. The Slack channel is addressed as '#data-incidents', so no channel ID is needed, but the bot must be invited to it.",
+  "Read-only is enforced by the toolsets, not by the prompt. The GitHub MCP URL is the /readonly toolset, and DAGSTER_API_TOKEN should belong to a Viewer-role service user, because the Dagster+ MCP also exposes write tools.",
+  "GITHUB_MCP_AUTHORIZATION holds the full header value ('Bearer <token>'), because headers_env reads the whole value from one env var.",
+  "The failing run id travels as the dynamic partition key, so multiple failed checks in one run share one RCA and issue. The agent finds check names from that run.",
+  "The Anthropic Agent schema has no model field, so the model is the component default. Its result dict records the model and iterations but no token or cost fields. The prompt_version tag is set. Logging tokens and cost as asset metadata, as you required, needs one more step: either swap this agent for agentic_pipeline (cost and tokens per step natively) or add a small post-step. Confirm this before relying on it.",
+  "GitHub Issue Upsert doesn't return the issue URL, and the Slack message is not ordered after the issue sink. The Slack message links to the data-incident issue list (newest first) and the failing Dagster+ run. A direct issue link needs a custom step.",
+  "There is no approval step because the agent only writes a report. If you later want a human to approve any remediation, add Human Approval Gate."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/11-data-quality-triage/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/11-data-quality-triage/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/Nnh1spg55mbGWhdsUswF3g"
+}

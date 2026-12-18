@@ -1,0 +1,96 @@
+{
+ "n": 46,
+ "title": "Slack bot that learns from reactions",
+ "theme": "Learning from feedback (context receipts)",
+ "useCase": "Every retrieval leaves a receipt of exactly what the agent was given. Feedback and outcomes attach to receipts, so the knowledge base learns which chunks help and quarantines the ones that hurt.",
+ "summary": "Here is the full project for the #ask-support bot. It crawls your docs into a pgvector knowledge base, and Claude answers with cited chunks. Every reply is linked to its receipt in Postgres, and 👍/👎 reactions are recorded as outcomes on that receipt.",
+ "diagramSvg": "<svg viewBox=\"0 0 1330 362\" width=\"1330\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M500,45 C530.0,45 530.0,249 558,249\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,113 C800.0,113 800.0,181 828,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,113 C530.0,113 530.0,181 558,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,181 C530.0,181 530.0,181 558,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,249 C530.0,249 530.0,181 558,181\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,79 C665.0,79 665.0,181 1098,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,317 C530.0,317 530.0,113 558,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M770,181 C935.0,181 935.0,181 1098,181\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1040,181 C1070.0,181 1070.0,181 1098,181\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M770,249 C935.0,249 935.0,181 1098,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,147 C260.0,147 260.0,45 288,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,147 C260.0,147 260.0,113 288,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,147 C260.0,147 260.0,181 288,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,147 C260.0,147 260.0,249 288,249\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,147 C260.0,147 260.0,317 288,317\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,215 C260.0,215 260.0,45 288,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,215 C260.0,215 260.0,113 288,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,215 C260.0,215 260.0,181 288,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,215 C260.0,215 260.0,249 288,249\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,215 C260.0,215 260.0,317 288,317\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,283 C260.0,283 260.0,45 288,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,283 C260.0,283 260.0,113 288,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,283 C260.0,283 260.0,181 288,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,283 C260.0,283 260.0,249 288,249\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,283 C260.0,283 260.0,317 288,317\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"290\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"41\" class=\"nm\">ask_support_agent</text><text x=\"302\" y=\"58\" class=\"tp\">AnthropicAgent</text></g><g class=\"node\"><rect x=\"560\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"109\" class=\"nm\">docs_kb</text><text x=\"572\" y=\"126\" class=\"tp\">ContextEngineeringPipeline</text></g><g class=\"node\"><rect x=\"290\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"109\" class=\"nm\">chunk_feedback</text><text x=\"302\" y=\"126\" class=\"tp\">DatabaseQuery</text></g><g class=\"node\"><rect x=\"290\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"177\" class=\"nm\">preferred_chunks</text><text x=\"302\" y=\"194\" class=\"tp\">DatabaseQuery</text></g><g class=\"node\"><rect x=\"290\" y=\"224\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"245\" class=\"nm\">daily_quality</text><text x=\"302\" y=\"262\" class=\"tp\">DatabaseQuery</text></g><g class=\"node demo\"><rect x=\"20\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"75\" class=\"nm\">demo_sample_rows</text><text x=\"32\" y=\"92\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"1100\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"177\" class=\"nm\">demo_site</text><text x=\"1112\" y=\"194\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"560\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"177\" class=\"nm\">support_bot_report</text><text x=\"572\" y=\"194\" class=\"tp\">HtmlDashboard</text></g><g class=\"node\"><rect x=\"830\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"177\" class=\"nm\">ask_support_kb_eval</text><text x=\"842\" y=\"194\" class=\"tp\">KnowledgeBaseEval</text></g><g class=\"node\"><rect x=\"290\" y=\"292\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"313\" class=\"nm\">docs_pages</text><text x=\"302\" y=\"330\" class=\"tp\">SitemapCrawlerIngestion</text></g><g class=\"node\"><rect x=\"560\" y=\"224\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"245\" class=\"nm\">ask_support_reply</text><text x=\"572\" y=\"262\" class=\"tp\">SlackReply</text></g><g class=\"node\"><rect x=\"20\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"143\" class=\"nm\">cron 0 6 * * 1</text><text x=\"32\" y=\"160\" class=\"tp\">CronSchedule</text></g><g class=\"node\"><rect x=\"20\" y=\"190\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"211\" class=\"nm\">cron 0 7 * * *</text><text x=\"32\" y=\"228\" class=\"tp\">CronSchedule</text></g><g class=\"node\"><rect x=\"20\" y=\"258\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"279\" class=\"nm\">ask_support_sensor</text><text x=\"32\" y=\"296\" class=\"tp\">SlackAgentRequestSensor</text></g></svg>",
+ "alsoInProject": [
+  "ContextReceiptStore",
+  "KnowledgeSearchServer",
+  "SlackChatTools"
+ ],
+ "components": [
+  {
+   "name": "Sitemap Crawler Ingestion",
+   "why": "Crawls the public docs sitemap with no API key and lands page rows in Postgres."
+  },
+  {
+   "name": "Context Engineering Pipeline",
+   "why": "Chunks, embeds and writes the docs to pgvector, stamping provenance and learning from receipts on every rebuild."
+  },
+  {
+   "name": "Context Receipt Store",
+   "why": "Keeps receipts and outcomes in your Postgres, refreshes learned chunk priors, and flags chunks worth rewriting."
+  },
+  {
+   "name": "Knowledge Search Server",
+   "why": "Gives the agent a search_knowledge tool over the pgvector table and writes a receipt for every search."
+  },
+  {
+   "name": "Slack Chat Tools",
+   "why": "Lets the agent read the live Slack thread it is answering via get_thread."
+  },
+  {
+   "name": "Anthropic Agent",
+   "why": "Claude answers each question using the thread and the docs search tool, with cited sources."
+  },
+  {
+   "name": "Slack Agent Request Sensor",
+   "why": "Polls #ask-support and launches the agent and reply assets for each question."
+  },
+  {
+   "name": "Slack Reply",
+   "why": "Posts the answer, links it to its receipt, and records 👍/👎 reactions as outcomes on that receipt."
+  },
+  {
+   "name": "Database Query",
+   "why": "Three SQL assets read the Postgres receipt tables: per-chunk feedback, preferred chunks, and daily quality."
+  },
+  {
+   "name": "HTML Dashboard",
+   "why": "Renders the three report tables as one page: per-chunk feedback, preferred chunks, and quality by day."
+  },
+  {
+   "name": "Knowledge Base Eval",
+   "why": "Golden-set retrieval check that fails on a quality drop after each weekly rebuild."
+  },
+  {
+   "name": "CronSchedule",
+   "why": "Re-crawls and rebuilds weekly, which also applies the feedback quarantine, and refreshes the report daily."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Slack app",
+   "envVar": "SLACK_BOT_TOKEN",
+   "why": "Reads #ask-support, posts replies, and reads reactions; invite the bot to the channel."
+  },
+  {
+   "service": "Anthropic",
+   "envVar": "ANTHROPIC_API_KEY",
+   "why": "Claude answers the questions."
+  },
+  {
+   "service": "OpenAI",
+   "envVar": "OPENAI_API_KEY",
+   "why": "text-embedding-3-small embeddings for the docs and search queries."
+  },
+  {
+   "service": "Postgres with pgvector (e.g. Neon, Supabase, RDS)",
+   "envVar": "DATABASE_URL",
+   "why": "Holds the crawl, the pgvector knowledge base, and the receipts and outcomes tables."
+  }
+ ],
+ "assumptions": [
+  "PLACEHOLDERS to replace: the Slack channel ID `C0123ABCDEF` (sensor), the sitemap URL `https://docs.example.com/sitemap.xml`, and the two golden-set questions in the eval. Also confirm the column names in the three report SQL queries (e.g. `prior`, `occurred_at`) against your receipt tables in `public`, since I inferred them from the docs.",
+  "Postgres (pgvector) holds the knowledge base and receipts, as you chose, so Snowflake is not used. The Postgres user needs to create the `vector` extension, and the `public` schema must exist.",
+  "The bot answers when @-mentioned, plus follow-ups in threads it has answered. Set `trigger_mode: all` for a dedicated channel where every message is a question. The Slack app needs scopes channels:history (or groups:history), chat:write, reactions:read, reactions:write, users:read.email. The bot polls the channel, so no Events API or public URL is needed.",
+  "Ratings take effect on the next weekly rebuild (chunks with mean outcome below -0.3 are flagged). Reaction names: 👍 is `+1`, but YAML turns a bare `-1` into a number, so `negative_reaction` is `thumbsdown`. Slack records a 👎 click as `-1`, so check that it registers, or switch to another emoji such as `disappointed`.",
+  "LLM logging: the agent has no model field, so the model is Anthropic's default. The agent output records model and iterations, and prompt_version is an asset tag. I did not confirm per-run token and cost metadata for this component, so that part may need a small addition.",
+  "Left out: the knowledge graph and hybrid search (optional for a docs-sized corpus), and `static_site_publish` (the dashboard writes to /tmp). On Dagster+ Serverless, publish it, e.g. with `static_site_publish`. The preview shows the Slack thread only."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/46-slack-bot-that-learns-from-reactions/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/46-slack-bot-that-learns-from-reactions/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/EqC0RjTkIUiLJOZaWmTHjA"
+}

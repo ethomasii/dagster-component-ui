@@ -595,3 +595,23 @@ dd {
     margin-top: 4px;
   }
 }
+
+/* DCC example pages: the generated pipeline diagram (src/components/DccExampleOverview.tsx). */
+.dcc-diagram {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px;
+  background: var(--bg-card);
+}
+.dcc-diagram svg { display: block; max-width: none; height: auto; }
+.dcc-diagram .node rect { fill: var(--bg-elevated); stroke: #7c3aed; stroke-width: 1.5; }
+.dcc-diagram .nm { font: 600 13px Inter, system-ui, sans-serif; fill: var(--text); }
+.dcc-diagram .tp { font: 12px Inter, system-ui, sans-serif; fill: var(--text-dim); }
+.dcc-diagram .edge { fill: none; stroke: var(--text-dim); stroke-width: 1.4; }
+.dcc-diagram .arh { fill: var(--text-dim); }
+.dcc-diagram .node.demo rect { stroke: var(--text-dim); stroke-dasharray: 5 4; }
+.dcc-diagram .edge.demo { stroke-dasharray: 4 4; opacity: 0.8; }
+.dcc-walkthrough { margin-top: 28px; border: 1px solid var(--border); border-radius: 12px; padding: 4px 18px; background: var(--bg-card); }
+.dcc-walkthrough > summary { cursor: pointer; padding: 12px 0; font-weight: 600; color: var(--text); }
+.dcc-walkthrough[open] > summary { border-bottom: 1px solid var(--border); margin-bottom: 12px; }

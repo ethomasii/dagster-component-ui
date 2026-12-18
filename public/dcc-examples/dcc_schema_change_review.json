@@ -1,0 +1,78 @@
+{
+ "n": 12,
+ "title": "Schema-change review",
+ "theme": "Agents grounded in your data and tools",
+ "useCase": "Answers and decisions that use your own documents, warehouse tables and tools, with citations, guardrails and approvals, instead of a model's memory.",
+ "summary": "The plan snapshots RAW column metadata from Snowflake, diffs it against the last approved snapshot, and has Claude list downstream assets and checks using Dagster lineage tools. Medium or high risk goes to a Slack approval: approve runs the downstream refresh, reject opens a DATA Jira ticket through an Atlassian automation webhook. The whole plan is untested, and several agentic_pipeline step fields are guesses (listed in the assumptions).",
+ "diagramSvg": "<svg viewBox=\"0 0 1600 430\" width=\"1600\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M1040,215 C1070.0,215 1070.0,215 1098,215\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,181 C530.0,181 530.0,181 558,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,181 C530.0,181 530.0,249 558,249\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,249 C530.0,249 530.0,249 558,249\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,181 C935.0,181 935.0,215 1098,215\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,45 C800.0,45 800.0,215 1368,215\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,249 C800.0,249 800.0,215 828,215\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1310,215 C1340.0,215 1340.0,215 1368,215\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,181 288,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,249 288,249\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,181 C260.0,181 260.0,181 288,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,181 C260.0,181 260.0,249 288,249\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,249 C260.0,249 260.0,181 288,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,249 C260.0,249 260.0,249 288,249\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,317 C260.0,317 260.0,181 288,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,317 C260.0,317 260.0,249 288,249\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,385 C260.0,385 260.0,181 288,181\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,385 C260.0,385 260.0,249 288,249\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"830\" y=\"190\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"211\" class=\"nm\">schema_impact</text><text x=\"842\" y=\"228\" class=\"tp\">AgenticPipeline</text></g><g class=\"node\"><rect x=\"290\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"177\" class=\"nm\">raw_schema_current</text><text x=\"302\" y=\"194\" class=\"tp\">DatabaseQuery</text></g><g class=\"node\"><rect x=\"290\" y=\"224\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"245\" class=\"nm\">raw_schema_prior</text><text x=\"302\" y=\"262\" class=\"tp\">DatabaseQuery</text></g><g class=\"node\"><rect x=\"560\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"177\" class=\"nm\">raw_schema_snapshot_write</text><text x=\"572\" y=\"194\" class=\"tp\">DataframeToTable</text></g><g class=\"node demo\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">demo_sample_rows</text><text x=\"32\" y=\"58\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"1370\" y=\"190\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1382\" y=\"211\" class=\"nm\">demo_site</text><text x=\"1382\" y=\"228\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"560\" y=\"224\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"245\" class=\"nm\">raw_schema_changes</text><text x=\"572\" y=\"262\" class=\"tp\">DetectChanges</text></g><g class=\"node\"><rect x=\"1100\" y=\"190\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"211\" class=\"nm\">schema_gate</text><text x=\"1112\" y=\"228\" class=\"tp\">SlackApprovalGate</text></g><g class=\"node\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">cron 0 * * * *</text><text x=\"32\" y=\"126\" class=\"tp\">CronSchedule</text></g><g class=\"node\"><rect x=\"20\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"177\" class=\"nm\">schema_risk_high</text><text x=\"32\" y=\"194\" class=\"tp\">EventAutomation</text></g><g class=\"node\"><rect x=\"20\" y=\"224\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"245\" class=\"nm\">schema_risk_low</text><text x=\"32\" y=\"262\" class=\"tp\">EventAutomation</text></g><g class=\"node\"><rect x=\"20\" y=\"292\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"313\" class=\"nm\">schema_gate_approved</text><text x=\"32\" y=\"330\" class=\"tp\">EventAutomation</text></g><g class=\"node\"><rect x=\"20\" y=\"360\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"381\" class=\"nm\">schema_gate_rejected</text><text x=\"32\" y=\"398\" class=\"tp\">EventAutomation</text></g></svg>",
+ "alsoInProject": [
+  "DagsterInstanceTools"
+ ],
+ "components": [
+  {
+   "name": "Database Query",
+   "why": "Reads current RAW column metadata from Snowflake INFORMATION_SCHEMA, and separately the last approved snapshot table."
+  },
+  {
+   "name": "Detect Changes",
+   "why": "Diffs current vs prior snapshot on (table, column) and compares data_type: inserts are added columns, deletes are removed, updates are retyped."
+  },
+  {
+   "name": "Dagster Instance Tools",
+   "why": "Read-only asset_lineage and asset_status tools over the Dagster instance so the LLM lists real downstream assets and checks instead of guessing."
+  },
+  {
+   "name": "Agentic Pipeline",
+   "why": "A tool_use_loop finds downstream assets and checks, then an extract step returns structured impact and risk. Prompt version, model, tokens and cost land as asset metadata automatically."
+  },
+  {
+   "name": "Slack Approval Gate",
+   "why": "Posts the impact report to Slack. On a reaction decision it launches the snapshot refresh tagged approved=true/false, which Event Automation reads, so approve and reject can take different paths."
+  },
+  {
+   "name": "DataFrame to Table",
+   "why": "Writes the current RAW column list to the snapshot table once a decision is made, so the same change is not re-flagged next run."
+  },
+  {
+   "name": "Event Automation",
+   "why": "Routes by risk and by gate outcome: medium/high posts the Slack gate, low refreshes downstream, approved refreshes downstream, rejected calls a Jira webhook for DATA."
+  },
+  {
+   "name": "CronSchedule",
+   "why": "Runs the detection and impact assessment hourly."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_URL",
+   "why": "RAW schema metadata source and snapshot table"
+  },
+  {
+   "service": "Anthropic",
+   "envVar": "ANTHROPIC_API_KEY",
+   "why": "LLM impact and risk assessment"
+  },
+  {
+   "service": "Slack app",
+   "envVar": "SLACK_BOT_TOKEN",
+   "why": "Approval gate posts and reaction polling"
+  },
+  {
+   "service": "Jira (Atlassian Automation incoming webhook)",
+   "envVar": "JIRA_DATA_WEBHOOK_URL",
+   "why": "Creates the ticket in project DATA on reject"
+  }
+ ],
+ "assumptions": [
+  "Verify before running: the agentic_pipeline step fields (tool_use_loop, extract, `source: {kind: upstream_asset, asset_key}`) come from the README, not a full op schema. Run `validate_pipeline` from agentic_pipeline_authoring_tools. Also check that `risk_level` surfaces as metadata on `schema_impact_risk`, which the metadata_match triggers read.",
+  "Placeholders to replace: ANALYTICS (database), Slack channel and approver IDs, and `downstream_asset_a`/`downstream_asset_b` (list your real downstream asset keys in the three materialize actions).",
+  "Lineage depth: Dagster Instance Tools has no `definitions_module` set because that needs your own code. Add `definitions_module: <your_package>.definitions:defs` so asset_lineage returns downstream assets and checks. Without it lineage falls back to event-log-only answers.",
+  "Env vars: SNOWFLAKE_URL (SQLAlchemy URL), ANTHROPIC_API_KEY, SLACK_BOT_TOKEN, SLACK_WEBHOOK_URL, JIRA_DATA_WEBHOOK_URL. The last is the incoming-webhook URL of an Atlassian Automation rule that creates the issue in project DATA.",
+  "Downstream 'pause' works by not auto-materializing: those assets only run when approved or low-risk automation requests them, so exclude them from other schedules. Reject launches nothing downstream.",
+  "Bootstrap: create and seed ANALYTICS.META.RAW_SCHEMA_SNAPSHOT once. The snapshot refreshes after any gate decision, including a reject, so a rejected change is ticketed once and not re-flagged. The bot polls Slack reactions, so no public URL is needed. Invite it to the channel. The schedule is hourly. Prompt version, tokens and cost are emitted by agentic_pipeline as metadata."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/12-schema-change-review/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/12-schema-change-review/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/Iki-yDGP5TKBq6BLuC7n1w"
+}

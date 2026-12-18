@@ -1,0 +1,71 @@
+{
+ "n": 16,
+ "title": "Daily partitioned classification with model backfill",
+ "theme": "Running AI in production",
+ "useCase": "What changes when AI runs every day: partitions and backfills, swapping a model safely, cost caps, human approval in the middle of a backfill, and evaluations stored as data.",
+ "summary": "The plan is five daily-partitioned stages from 2025-06-01: tickets from Snowflake, v1 classification (model A, prompt v1), v2 reclassification (model B, prompt v2), a per-day comparison asset, and a Slack-notifying WARN check when agreement falls below 85%. The agentic_pipeline step records prompt version/hash, model, tokens and cost as asset metadata by default. I couldn't verify every nested field in the agentic_pipeline source and step schema, so run `dg check defs` on the scaffold and adjust those two blocks if it flags anything.",
+ "diagramSvg": "<svg viewBox=\"0 0 1870 158\" width=\"1870\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M770,45 C800.0,45 800.0,79 828,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,113 C800.0,113 800.0,79 828,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,45 C530.0,45 530.0,45 558,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,113 C530.0,113 530.0,113 558,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,45 C260.0,45 260.0,45 288,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,45 C260.0,45 260.0,113 288,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1040,79 C1070.0,79 1070.0,79 1098,79\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,113 C935.0,113 935.0,79 1638,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1310,79 C1340.0,79 1340.0,79 1368,79\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1580,79 C1610.0,79 1610.0,79 1638,79\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"560\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"41\" class=\"nm\">ticket_class_v1_frame</text><text x=\"572\" y=\"58\" class=\"tp\">AgentResultToDataFrame</text></g><g class=\"node\"><rect x=\"560\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"109\" class=\"nm\">ticket_class_v2_frame</text><text x=\"572\" y=\"126\" class=\"tp\">AgentResultToDataFrame</text></g><g class=\"node\"><rect x=\"290\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"41\" class=\"nm\">ticket_class_v1</text><text x=\"302\" y=\"58\" class=\"tp\">AgenticPipeline</text></g><g class=\"node\"><rect x=\"290\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"109\" class=\"nm\">ticket_class_v2</text><text x=\"302\" y=\"126\" class=\"tp\">AgenticPipeline</text></g><g class=\"node\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">support_tickets</text><text x=\"32\" y=\"58\" class=\"tp\">DatabaseQuery</text></g><g class=\"node\"><rect x=\"830\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"75\" class=\"nm\">ticket_class_joined</text><text x=\"842\" y=\"92\" class=\"tp\">DataframeJoin</text></g><g class=\"node demo\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">demo_sample_rows</text><text x=\"32\" y=\"126\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"1640\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1652\" y=\"75\" class=\"nm\">demo_site</text><text x=\"1652\" y=\"92\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"1370\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1382\" y=\"75\" class=\"nm\">daily_classification_compar…</text><text x=\"1382\" y=\"92\" class=\"tp\">MetricThresholdAlert</text></g><g class=\"node\"><rect x=\"1100\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"75\" class=\"nm\">daily_classification_compar…</text><text x=\"1112\" y=\"92\" class=\"tp\">PandasPipeline</text></g></svg>",
+ "alsoInProject": [],
+ "components": [
+  {
+   "name": "Database Query",
+   "why": "Reads each day's support tickets from Snowflake as a daily-partitioned DataFrame feeding both classifiers."
+  },
+  {
+   "name": "Agentic Pipeline",
+   "why": "Classification v1: per-ticket structured output with prompt version, model, tokens and cost emitted as asset metadata automatically."
+  },
+  {
+   "name": "Agentic Pipeline",
+   "why": "Classification v2: same partitions reclassified with model B and prompt v2; backfill this asset across all partitions."
+  },
+  {
+   "name": "Agent Result to DataFrame",
+   "why": "Turns v1's agent dict output into a partitioned DataFrame of ticket_id and category."
+  },
+  {
+   "name": "Agent Result to DataFrame",
+   "why": "Same conversion for the v2 output so both can be joined per ticket."
+  },
+  {
+   "name": "DataFrame Join",
+   "why": "Joins v1 and v2 labels on ticket_id so each partition has category_a and category_b side by side."
+  },
+  {
+   "name": "Pandas Pipeline",
+   "why": "Builds the per-day comparison row: ticket count, agreement rate, and the category shifts that moved most (DuckDB SQL)."
+  },
+  {
+   "name": "Metric Threshold Alert",
+   "why": "WARN asset check on the comparison asset when daily agreement drops below 85%, notifying Slack."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "OpenAI",
+   "envVar": "OPENAI_API_KEY",
+   "why": "Models A and B for classification"
+  },
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_SQLALCHEMY_URL",
+   "why": "Ticket source warehouse"
+  },
+  {
+   "service": "Slack",
+   "envVar": "SLACK_WEBHOOK_URL",
+   "why": "Agreement-drop alerts via incoming webhook"
+  }
+ ],
+ "assumptions": [
+  "Placeholders to replace: Snowflake table SUPPORT.PUBLIC.TICKETS and its columns, the category list, and models A/B (gpt-4o-mini vs gpt-4o). Prompts v1/v2 are drafts.",
+  "Prompt version (`version: v1/v2`), prompt hash, model, tokens, cost and LLM calls are emitted automatically as asset metadata by agentic_pipeline, so no extra code is needed.",
+  "Field names inside the agentic_pipeline `source`/`map` step, and the `records` explode field, follow the walkthrough and README but weren't fully verifiable; if `dg check defs` complains, adjust those blocks.",
+  "Backfill all v2 partitions with: `dg launch --assets ticket_class_v2_classify --partition-range 2025-06-01...<yesterday>` (or the UI backfill). Downstream frame, join, comparison and check assets then fill in. This is a command to run, not a YAML component.",
+  "Env vars: SNOWFLAKE_SQLALCHEMY_URL (snowflake-sqlalchemy URL), OPENAI_API_KEY, SLACK_WEBHOOK_URL. Add a cron_schedule component for daily runs if you want automation.",
+  "No human approval step was requested, so none is added; the check is WARN-severity and non-blocking."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/16-daily-partitioned-classification-with-model-backfill/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/16-daily-partitioned-classification-with-model-backfill/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/6SCK0R29akv2edHjgiSOJQ"
+}

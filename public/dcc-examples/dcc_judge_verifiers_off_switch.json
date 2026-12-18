@@ -1,0 +1,66 @@
+{
+ "n": 40,
+ "title": "Custom judge verifiers with a cost off-switch",
+ "theme": "Verified answers",
+ "useCase": "Numbers an agent states are re-run against the data before anyone reads them; anything that doesn't match is rejected and shown with the reason.",
+ "summary": "Add the two judge verifiers (`answers_the_question_asked`, `period_and_units_match`) to the `checkpoint` gate as blocking `judge_verifiers`. The 5 deterministic verifiers always run. Setting `CHECKPOINT_JUDGE_ENABLED=false` in the deployment env turns the judges off with no YAML change.",
+ "diagramSvg": "<svg viewBox=\"0 0 790 158\" width=\"790\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M230,45 C395.0,45 395.0,45 558,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,45 C260.0,45 260.0,45 288,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,45 C260.0,45 260.0,113 288,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,45 C530.0,45 530.0,45 558,45\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,113 C395.0,113 395.0,113 558,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M500,45 C530.0,45 530.0,113 558,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M500,113 C530.0,113 530.0,113 558,113\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">checkpoint_eval</text><text x=\"32\" y=\"58\" class=\"tp\">AgenticPipeline</text></g><g class=\"node\"><rect x=\"560\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"41\" class=\"nm\">check on metric_answer</text><text x=\"572\" y=\"58\" class=\"tp\">Checkpoint</text></g><g class=\"node\"><rect x=\"290\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"41\" class=\"nm\">checkpoint_eval_questions</text><text x=\"302\" y=\"58\" class=\"tp\">DatabaseQuery</text></g><g class=\"node demo\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">demo_custom_judge_verifiers…</text><text x=\"32\" y=\"126\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"560\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"109\" class=\"nm\">demo_custom_judge_verifiers…</text><text x=\"572\" y=\"126\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"290\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"109\" class=\"nm\">judge_on_off_comparison</text><text x=\"302\" y=\"126\" class=\"tp\">PythonAsset</text></g></svg>",
+ "alsoInProject": [
+  "ContextSqlToolServer"
+ ],
+ "components": [
+  {
+   "name": "Database Query",
+   "why": "Materializes the fixed 20 evaluation questions so both runs use identical questions."
+  },
+  {
+   "name": "Context SQL Tool Server",
+   "why": "Gives the agent governed read-only Snowflake metric tools via a stdio MCP server."
+  },
+  {
+   "name": "Checkpoint",
+   "why": "The gate: deterministic verifiers always on, two blocking LLM judges with prompt_version and llm/* usage metadata, env off-switch."
+  },
+  {
+   "name": "Agentic Pipeline",
+   "why": "One static partition per question; a tool_use_loop agent answers with metric tools and must call submit_artifact."
+  },
+  {
+   "name": "Python Asset",
+   "why": "Reads the ledger and reports acceptance rate, rejected reasons and judge LLM cost for judges-on vs judges-off."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Anthropic",
+   "envVar": "ANTHROPIC_API_KEY",
+   "why": "Agent (sonnet) and judge verifiers (haiku)"
+  },
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_SQLALCHEMY_URL",
+   "why": "Question table, metric tools, numbers_reproduce"
+  },
+  {
+   "service": "GitHub",
+   "envVar": "CONTEXT_REPO_GITHUB_TOKEN",
+   "why": "Read the metrics context repo"
+  },
+  {
+   "service": "AWS S3",
+   "envVar": "AWS_ACCESS_KEY_ID",
+   "why": "Checkpoint ledger storage"
+  }
+ ],
+ "assumptions": [
+  "Fill in before running: __ASK_EVAL_QUESTIONS_TABLE__ (Snowflake table with question_id q01..q20 and question), __ASK_CONTEXT_REPO__ (owner/name of your metrics context repo), __ASK_SNOWFLAKE_DATABASE__, __ASK_SNOWFLAKE_SCHEMA__, __ASK_SNOWFLAKE_WAREHOUSE__, __ASK_METRIC_VALUES_TABLE__ (table the numbers_reproduce check queries), __ASK_S3_LEDGER_URL__ (s3://bucket/prefix for the ledger), __ASK_COMPARISON_START_ISO_TIMESTAMP__ (when the comparison started).",
+  "Env vars: SNOWFLAKE_SQLALCHEMY_URL, SNOWFLAKE_ACCOUNT/USER/PASSWORD, CONTEXT_REPO_GITHUB_TOKEN, ANTHROPIC_API_KEY, AWS creds or IAM role for S3. Set these under Deployment → Environment variables in Dagster+.",
+  "The checkpoint schema now says judge_enabled is only written into the MCP server env when false, so the agent uses the registered `checkpoint_mcp` resource and CHECKPOINT_JUDGE_ENABLED reaches submit_artifact. The walkthrough had inlined the server as a workaround for an older bug. Check that the env var actually takes effect at submission with a judges-off run before trusting the comparison.",
+  "How to run: (1) with CHECKPOINT_JUDGE_ENABLED=true, backfill all 20 partitions of checkpoint_eval_answer; (2) set it to false, clear the .judge_cache/ prefix, and backfill the same 20 again; (3) materialize judge_on_off_comparison by hand. Modes are told apart by the judges' 'disabled' detail in the ledger.",
+  "The comparison's LLM cost is the judge cost from the ledger. Agent cost per mode is agentic_cost_usd on the checkpoint_eval_answer partitions and is not summed into the report. Identical answers hit the judge cache at 0 cost, so clear .judge_cache/ before a fair cost measurement.",
+  "LLM logging comes from the components themselves: agentic_pipeline step `version` plus judge `prompt_version` give llm/model, prompt_version, input/output tokens and cost. Judges run on claude-haiku-5-5 and are blocking, with minimum_score 0.7. Set severity: warning to only flag instead of reject."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/40-custom-judge-verifiers-with-a-cost-off-switch/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/40-custom-judge-verifiers-with-a-cost-off-switch/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/_wdFN1XY_oBWiOPnwVRqmQ"
+}

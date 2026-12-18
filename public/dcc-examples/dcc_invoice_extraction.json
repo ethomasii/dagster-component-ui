@@ -1,0 +1,74 @@
+{
+ "n": 3,
+ "title": "Invoice extraction",
+ "theme": "Everyday AI on records",
+ "useCase": "An LLM step applied to every row of a table: classify, extract, enrich, tag. The first thing most teams build, and where Dagster's assets, partitions and checks make one-off scripts into something that runs every day.",
+ "summary": "An S3 sensor triggers a job that extracts each invoice PDF with an LLM into the typed schema. Reconciliation, plus a quality-check split, routes valid rows to finance.invoices and invalid rows (with the reason) to finance.invoices_review. A SQL asset check fails on duplicate (vendor, invoice number), and Slack alerts on failures.",
+ "diagramSvg": "<svg viewBox=\"0 0 1330 158\" width=\"1330\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M1040,45 C1070.0,45 1070.0,113 1098,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,45 C665.0,45 665.0,45 1098,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,45 C800.0,45 800.0,45 828,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,113 C800.0,113 800.0,113 828,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,79 C530.0,79 530.0,45 558,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,79 C530.0,79 530.0,113 558,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1040,45 C1070.0,45 1070.0,45 1098,45\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1040,113 C1070.0,113 1070.0,45 1098,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,79 288,79\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"830\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"41\" class=\"nm\">finance_invoices_load</text><text x=\"842\" y=\"58\" class=\"tp\">DataframeToSnowflake</text></g><g class=\"node\"><rect x=\"830\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"109\" class=\"nm\">finance_invoices_review_load</text><text x=\"842\" y=\"126\" class=\"tp\">DataframeToSnowflake</text></g><g class=\"node demo\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">extracted_invoices</text><text x=\"32\" y=\"58\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"1100\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"41\" class=\"nm\">demo_site_invoice_extraction</text><text x=\"1112\" y=\"58\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"560\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"41\" class=\"nm\">invoices_valid</text><text x=\"572\" y=\"58\" class=\"tp\">Filter</text></g><g class=\"node\"><rect x=\"560\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"109\" class=\"nm\">invoices_invalid</text><text x=\"572\" y=\"126\" class=\"tp\">Filter</text></g><g class=\"node\"><rect x=\"1100\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"109\" class=\"nm\">check on finance_invoices_l…</text><text x=\"1112\" y=\"126\" class=\"tp\">SqlCheck</text></g><g class=\"node\"><rect x=\"290\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"75\" class=\"nm\">invoice_extracted</text><text x=\"302\" y=\"92\" class=\"tp\">StructuredDocumentExtractor</text></g><g class=\"node\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">finance_invoice_inbox</text><text x=\"32\" y=\"126\" class=\"tp\">S3MonitorSensor</text></g></svg>",
+ "alsoInProject": [
+  "AssetJob",
+  "FailureAlertSensor"
+ ],
+ "components": [
+  {
+   "name": "S3 Monitor",
+   "why": "Event-driven trigger: fires the ingest job when new PDFs appear under invoices/."
+  },
+  {
+   "name": "Structured Document Extractor",
+   "why": "LLM extracts the typed invoice fields from PDFs and validates that line items sum to the total within $0.01."
+  },
+  {
+   "name": "Filter",
+   "why": "Splits out rows that passed required-field and sum-to-total validation (a second instance keeps the failures)."
+  },
+  {
+   "name": "DataFrame to Snowflake",
+   "why": "Loads valid invoices into finance.invoices and invalid ones, with _validation_issues as the reason, into finance.invoices_review."
+  },
+  {
+   "name": "SQL Check",
+   "why": "Asset check that fails when any (vendor, invoice number) appears more than once."
+  },
+  {
+   "name": "AssetJob",
+   "why": "The job the sensor launches: extract, split, load both tables."
+  },
+  {
+   "name": "Failure Alert Sensor",
+   "why": "Slack alert when extraction or loads fail."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "OpenAI",
+   "envVar": "OPENAI_API_KEY",
+   "why": "LLM invoice field extraction"
+  },
+  {
+   "service": "AWS (S3)",
+   "envVar": "AWS_ACCESS_KEY_ID",
+   "why": "Read and move PDFs in finance-inbox"
+  },
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_PASSWORD",
+   "why": "Load finance.invoices and finance.invoices_review"
+  },
+  {
+   "service": "Slack incoming webhook",
+   "envVar": "SLACK_WEBHOOK_URL",
+   "why": "Failure alerts"
+  }
+ ],
+ "assumptions": [
+  "The extractor lists s3://finance-inbox/invoices/*.pdf itself and moves processed files to processed/. The sensor only triggers the job. If Dagster rejects the sensor's run_config for the asset op, switch the sensor to partition_mode: dynamic_partition.",
+  "LLM audit gap: the extractor has no fields for prompt version, tokens or cost. I tag the asset with model and prompt_version only. For full token and cost metadata, rebuild extraction as an agentic_pipeline `extract` step, which records cost, latency and tokens; this needs a PDF-to-text step first.",
+  "Invalid rows keep the extractor's _validation_status and _validation_issues columns, so _validation_issues serves as the reason. Tables use append so duplicates stay detectable; the nested line_items column may need JSON-stringifying (e.g. dataframe_flatten_nested_columns) before the Snowflake load.",
+  "Placeholders to replace: database FINANCE_DB, bucket region, the SNOWFLAKE_SQLALCHEMY_URL (a snowflake-sqlalchemy URL used by the check) and the Slack webhook. Add the duplicate check to Slack alerts via the sensor's `checks` field once you know its real name from `dg list defs`.",
+  "No human approval step is included since none was requested; invalid invoices land in the review table. Dagster+ runs need all env vars set under Deployment, Environment variables."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/03-invoice-extraction/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/03-invoice-extraction/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/lmM1Kpe4VV8tkItvXdhtSA"
+}

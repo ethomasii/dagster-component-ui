@@ -1,0 +1,106 @@
+{
+ "n": 34,
+ "title": "Multi-turn conversation with memory",
+ "theme": "Real-time and conversational",
+ "useCase": "Agents that answer within seconds of an event or keep a conversation going, with Dagster recording what each step did.",
+ "summary": "I've scaffolded a Snowflake-backed chat loop. A sensor watches a head-of-line queue view of chat.messages, so only the oldest unanswered message in each conversation can run. Each turn is a dynamic partition: it loads the last 20 turns, runs a Claude tool-use agent over a pgvector docs index, commits the reply to chat.messages, and logs latency by launch path (sensor or API).",
+ "diagramSvg": "<svg viewBox=\"0 0 1330 294\" width=\"1330\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M770,79 C800.0,79 800.0,113 828,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,79 C530.0,79 530.0,79 558,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,147 C530.0,147 530.0,215 558,215\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,45 C665.0,45 665.0,147 1098,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,215 C530.0,215 530.0,147 558,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,215 C800.0,215 800.0,181 828,181\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M770,147 C935.0,147 935.0,147 1098,147\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1040,113 C1070.0,113 1070.0,147 1098,147\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1040,181 C1070.0,181 1070.0,147 1098,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,79 288,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,147 288,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,215 288,215\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,181 C260.0,181 260.0,79 288,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,181 C260.0,181 260.0,147 288,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,181 C260.0,181 260.0,215 288,215\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,249 C260.0,249 260.0,79 288,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,249 C260.0,249 260.0,147 288,147\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,249 C260.0,249 260.0,215 288,215\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"560\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"75\" class=\"nm\">chat_reply_df</text><text x=\"572\" y=\"92\" class=\"tp\">AgentResultToDataFrame</text></g><g class=\"node\"><rect x=\"290\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"75\" class=\"nm\">chat_turn</text><text x=\"302\" y=\"92\" class=\"tp\">AgenticPipeline</text></g><g class=\"node\"><rect x=\"560\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"143\" class=\"nm\">docs_kb</text><text x=\"572\" y=\"160\" class=\"tp\">ContextEngineeringPipeline</text></g><g class=\"node\"><rect x=\"290\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"143\" class=\"nm\">dagster_runs</text><text x=\"302\" y=\"160\" class=\"tp\">DagsterPlusRunEventsIngestion</text></g><g class=\"node\"><rect x=\"830\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"109\" class=\"nm\">chat_reply_staged</text><text x=\"842\" y=\"126\" class=\"tp\">DataframeToSnowflake</text></g><g class=\"node\"><rect x=\"830\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"177\" class=\"nm\">chat_turn_latency_table</text><text x=\"842\" y=\"194\" class=\"tp\">DataframeToSnowflake</text></g><g class=\"node demo\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">demo_multi_turn_conversatio…</text><text x=\"32\" y=\"58\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"1100\" y=\"122\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"143\" class=\"nm\">demo_multi_turn_conversatio…</text><text x=\"1112\" y=\"160\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"290\" y=\"190\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"211\" class=\"nm\">docs_pages</text><text x=\"302\" y=\"228\" class=\"tp\">SitemapCrawlerIngestion</text></g><g class=\"node\"><rect x=\"560\" y=\"190\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"211\" class=\"nm\">chat_turn_latency_by_launch</text><text x=\"572\" y=\"228\" class=\"tp\">Summarize</text></g><g class=\"node\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">cron 0 3 * * 1</text><text x=\"32\" y=\"126\" class=\"tp\">CronSchedule</text></g><g class=\"node\"><rect x=\"20\" y=\"156\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"177\" class=\"nm\">cron 5 * * * *</text><text x=\"32\" y=\"194\" class=\"tp\">CronSchedule</text></g><g class=\"node\"><rect x=\"20\" y=\"224\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"245\" class=\"nm\">chat_turn_sensor</text><text x=\"32\" y=\"262\" class=\"tp\">SQLMonitorSensor</text></g></svg>",
+ "alsoInProject": [
+  "AssetJob",
+  "KnowledgeSearchServer",
+  "SnowflakeResource",
+  "SqlTransform"
+ ],
+ "components": [
+  {
+   "name": "Snowflake Resource",
+   "why": "One shared credential for the staging write and the docs/latency sinks, with database CHAT and schema chat as defaults."
+  },
+  {
+   "name": "SQL Monitor",
+   "why": "Polls the TURN_QUEUE view and registers each ready message as a dynamic partition, one run per turn."
+  },
+  {
+   "name": "SQL Transform",
+   "why": "Loads the last 20 turns up to the triggering message, and idempotently commits the reply into chat.messages."
+  },
+  {
+   "name": "Sitemap Crawler Ingestion",
+   "why": "Free crawl of the public docs site; its output rows feed the knowledge-base build."
+  },
+  {
+   "name": "Context Engineering Pipeline",
+   "why": "Chunks, embeds (OpenAI) and writes the docs to a pgvector table; reuse_from keeps weekly rebuilds cheap."
+  },
+  {
+   "name": "Knowledge Search Server",
+   "why": "Exposes search_knowledge over the pgvector docs index as an MCP server for the agent; provider and embedder match the build."
+  },
+  {
+   "name": "Agentic Pipeline",
+   "why": "Runs Claude over each turn's 20-turn transcript plus docs search; each step records cost, tokens, latency, model and prompt version as metadata."
+  },
+  {
+   "name": "Agent Result to DataFrame",
+   "why": "Turns the agent's result dict into one row with text, model, cost, tokens, latency and run columns, ready for the Snowflake sink."
+  },
+  {
+   "name": "DataFrame to Snowflake",
+   "why": "Stages each turn's reply with its cost/latency; the second instance lands the launch-path latency report in Snowflake."
+  },
+  {
+   "name": "AssetJob",
+   "why": "Two jobs over the same turn assets, so Dagster+ run history separates sensor-launched from API-launched turns by job name."
+  },
+  {
+   "name": "CronSchedule",
+   "why": "Weekly docs re-crawl and rebuild, plus an hourly refresh of the latency report."
+  },
+  {
+   "name": "Dagster Plus Run Events Ingestion",
+   "why": "Pulls the last day of Dagster+ runs with duration so latency per turn can be split by launch path."
+  },
+  {
+   "name": "Summarize",
+   "why": "Groups runs by job (chat_turn_by_sensor vs chat_turn_by_api) to give turn count, mean and max latency per launch path."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_PASSWORD",
+   "why": "chat.messages store; also set SNOWFLAKE_ACCOUNT, SNOWFLAKE_USER, SNOWFLAKE_WAREHOUSE and SNOWFLAKE_URL (SQLAlchemy URL)"
+  },
+  {
+   "service": "Anthropic",
+   "envVar": "ANTHROPIC_API_KEY",
+   "why": "claude-sonnet-5-5 chat agent"
+  },
+  {
+   "service": "OpenAI",
+   "envVar": "OPENAI_API_KEY",
+   "why": "text-embedding-3-small for the docs index and query embeddings"
+  },
+  {
+   "service": "Postgres with pgvector (e.g. Neon)",
+   "envVar": "DOCS_DATABASE_URL",
+   "why": "hosted docs vector index that survives Serverless runs"
+  },
+  {
+   "service": "Dagster+ user token",
+   "envVar": "DAGSTER_PLUS_USER_TOKEN",
+   "why": "reads run history for the latency report"
+  }
+ ],
+ "assumptions": [
+  "You left the docs location blank and it has no default, so I used placeholders: sitemap_url https://docs.example.com/sitemap.xml and the Dagster+ endpoint https://your-org.dagster.cloud/prod/graphql. Replace both before running.",
+  "Create this Snowflake DDL once. SEQUENCE CHAT.CHAT.SEQ_MESSAGE. Table MESSAGES in this column order: message_seq NUMBER DEFAULT SEQ_MESSAGE.NEXTVAL, message_id, conversation_id, role, content, created_at TIMESTAMP_NTZ DEFAULT CURRENT_TIMESTAMP(), reply_to_message_id, run_id. View TURN_QUEUE (message_id, conversation_id, message_seq, ready_at): per conversation, the lowest-message_seq user message that has no reply (QUALIFY ROW_NUMBER() OVER (PARTITION BY conversation_id ORDER BY message_seq)=1); ready_at = GREATEST(created_at, latest assistant created_at in that conversation).",
+  "Ordering: only the oldest unanswered message per conversation is in TURN_QUEUE, so two messages in the same second run strictly in order. The context query only reads turns up to the triggering message, and the reply commit is idempotent per message. API launches should target the same head-of-line message: register its dynamic partition in chat_turns, then launch chat_turn_by_api with that partition key.",
+  "Per-turn audit: every turn is a chat_turns partition on chat_turn_context, chat_turn_answer, chat_reply_df, chat_reply_staged and chat_reply_committed. chat_turn_context holds the exact 20-turn transcript; chat_turn_answer records the docs searches, model, tokens, cost, latency and prompt version v1 (bump `version` when the prompt changes).",
+  "I used Agentic Pipeline instead of Anthropic Agent, because the agent needs each turn's transcript from an upstream asset. Alerts are skipped as you asked, so Failure Alert Sensor is left out. SNOWFLAKE_URL is a SQLAlchemy URL built from your SNOWFLAKE_* values (snowflake://USER:PASS@ACCOUNT/CHAT/chat?warehouse=WH), and it needs snowflake-sqlalchemy.",
+  "Unverified: the Agentic Pipeline source accepts the upstream DataFrame as text, and the run-events columns are named jobName and runId. If either name differs, adjust the Summarize snippet. Staging columns are assumed uppercased by the Snowflake sink, as Snowflake does by default. All jobs are summarized, so read the chat_turn_by_sensor and chat_turn_by_api rows."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/34-multi-turn-conversation-with-memory/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/34-multi-turn-conversation-with-memory/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/p7BqzWPlQDi46XKhuCMtbQ"
+}

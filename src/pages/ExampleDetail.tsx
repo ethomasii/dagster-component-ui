@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ExamplesMarkdown } from "../components/ExamplesMarkdown";
 import { CopyButton } from "../components/CopyButton";
+import { DccExampleHero, DccExampleOverview, useDccExampleInfo } from "../components/DccExampleOverview";
 import { PageHeroBand } from "../components/PageHeroBand";
 import { Breadcrumb } from "../components/Breadcrumb";
 import { exampleSetupScriptCurl } from "../data/examplesCatalog";
@@ -24,10 +25,22 @@ import {
   rewriteGitHubComponentUrls,
 } from "../lib/linkifyCatalogMarkdown";
 
+/**
+ * The renderer doesn't allow raw HTML, so a `<details><summary>X</summary>` … `</details>` block would show as text.
+ * Turn the summary into a heading and drop the wrapper tags, keeping what's inside.
+ */
+function unwrapDetails(md: string): string {
+  return md
+    .replace(/^[ \t]*<details>\s*<summary>([\s\S]*?)<\/summary>[ \t]*$/gm, (_m, label: string) =>
+      `**${label.replace(/<\/?code>/g, "`").replace(/<[^>]+>/g, "").trim()}**`)
+    .replace(/^[ \t]*<\/details>[ \t]*$/gm, "");
+}
+
 export function ExampleDetail() {
   const { slug: rawSlug } = useParams<{ slug: string }>();
   const slug = rawSlug ? decodeURIComponent(rawSlug) : "";
   const { components } = useCatalog();
+  const dcc = useDccExampleInfo(slug);
 
   const [resolvedUrl, setResolvedUrl] = useState<string>("");
   const [md, setMd] = useState<string | null>(null);
@@ -76,7 +89,7 @@ export function ExampleDetail() {
     // 1. Replace filename-y display text on `[foo.md](foo.md)` links with
     //    the target walkthrough's real H1. Runs BEFORE URL rewriting so the
     //    matcher can still see the `.md` links.
-    let s = rewriteExampleLinkTextsFromTitles(bodyMd, exampleTitles);
+    let s = rewriteExampleLinkTextsFromTitles(unwrapDetails(bodyMd), exampleTitles);
     // 2. Rewrite `./name.md` cross-walkthrough URLs to `/examples/name`.
     s = rewriteExamplesIndexLinks(s);
     // 3. Rewrite `github.com/.../dagster-component-templates/tree/main/<category>/<id>`
@@ -140,17 +153,15 @@ export function ExampleDetail() {
           >
             {loading ? slug : displayTitle}
           </h1>
-          <p style={{ fontSize: 13, color: "rgba(255,255,255,0.7)", margin: 0, lineHeight: 1.45 }}>
-            Resolves&nbsp;
-            <code className="mono" style={{ fontSize: 12, background: "rgba(255,255,255,0.14)", color: "#fff" }}>examples/{slug}/README.md</code>
-            &nbsp;first, then&nbsp;
-            <code className="mono" style={{ fontSize: 12, background: "rgba(255,255,255,0.14)", color: "#fff" }}>examples/{slug}.md</code>
-            &nbsp;— whatever exists in the repo for this slug.
-          </p>
+          {dcc ? <DccExampleHero info={dcc} /> : null}
         </div>
       </PageHeroBand>
 
       <div style={{ maxWidth: 1200, margin: "0 auto", padding: "28px 24px 64px" }}>
+      {dcc ? <DccExampleOverview info={dcc} /> : null}
+      {dcc ? (
+        <h2 style={{ fontSize: 20, fontWeight: 700, margin: "40px 0 10px", color: "var(--text)" }}>Build it</h2>
+      ) : null}
       <div
         style={{
           marginBottom: 28,
@@ -210,7 +221,14 @@ export function ExampleDetail() {
           </p>
         </div>
       )}
-      {linkedMd.length > 0 && !err && <ExamplesMarkdown>{linkedMd}</ExamplesMarkdown>}
+      {linkedMd.length > 0 && !err && (dcc ? (
+        <details className="dcc-walkthrough">
+          <summary>The full walkthrough: the prompt, the agent&apos;s questions, every component&apos;s YAML and how it was tested</summary>
+          <ExamplesMarkdown>{linkedMd}</ExamplesMarkdown>
+        </details>
+      ) : (
+        <ExamplesMarkdown>{linkedMd}</ExamplesMarkdown>
+      ))}
       </div>
     </>
   );

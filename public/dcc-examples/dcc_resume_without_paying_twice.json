@@ -1,0 +1,49 @@
+{
+ "n": 31,
+ "title": "Resume a failed run without paying twice",
+ "theme": "Lineage and recovery for agent decisions",
+ "useCase": "When a source turns out stale or wrong, find which agent outputs used it, reprocess only those, and resume failed runs without paying for the finished steps again.",
+ "summary": "No registry component resumes an LLM job per document. `litellm_batch_completion`, `document_summarizer` and `cached_asset` only cache or retry a whole asset, so a failure at document 6,000 would still redo everything. I'm recommending one `python_asset` that stores each summary in a Snowflake ledger table, commits per batch, and skips any document already summarized with the same content hash and prompt version.",
+ "diagramSvg": "<svg viewBox=\"0 0 520 158\" width=\"520\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge demo\" d=\"M230,45 C260.0,45 260.0,79 288,79\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,113 C260.0,113 260.0,79 288,79\" marker-end=\"url(#ar)\"/><g class=\"node demo\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">demo_resume_without_paying_…</text><text x=\"32\" y=\"58\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"290\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"75\" class=\"nm\">demo_resume_without_paying_…</text><text x=\"302\" y=\"92\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">document_summaries</text><text x=\"32\" y=\"126\" class=\"tp\">PythonAsset</text></g></svg>",
+ "alsoInProject": [
+  "FailureAlertSensor"
+ ],
+ "components": [
+  {
+   "name": "Python Asset",
+   "why": "Runs the resumable summarizer: ledger anti-join, per-batch commits, and prompt version, model, tokens, cost and calls-saved reported as result metadata."
+  },
+  {
+   "name": "Failure Alert Sensor",
+   "why": "Posts to Slack when document_summaries fails, and when it recovers after a re-run."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Anthropic",
+   "envVar": "ANTHROPIC_API_KEY",
+   "why": "LLM summarization via LiteLLM"
+  },
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_PASSWORD",
+   "why": "Source documents and the summaries ledger table"
+  },
+  {
+   "service": "Slack app",
+   "envVar": "SLACK_BOT_TOKEN",
+   "why": "Failure alerts"
+  }
+ ],
+ "assumptions": [
+  "Source documents are in Snowflake `RAW.DOCUMENTS(doc_id, text)` and summaries go to `ANALYTICS.DOC_SUMMARIES`; change both in `params`. The Slack channel ID `C0123ABCDEF` is a placeholder to replace.",
+  "A document counts as already summarized only if the ledger holds the same doc_id, content hash, model and prompt_version. Editing a document or bumping `prompt_version` re-summarizes it.",
+  "Each batch of 100 is committed as it finishes, so a mid-run failure keeps everything before it. The retry reports `llm_calls_saved` as the number of documents reused from the ledger.",
+  "The code's `result` dict also carries prompt_version, model, tokens_in, tokens_out and cost_usd. I haven't confirmed that python_asset turns the dict into asset metadata. If it doesn't, move this code into a small custom asset that returns `dg.MaterializeResult(metadata=...)`.",
+  "I haven't run the code. The 4-hour timeout, 8 worker threads and `anthropic/claude-haiku-5-5` model are my defaults. Plan for LLM rate limits at 8 threads, and ledger writes are not deduplicated if two runs overlap.",
+  "Env vars are `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, `SNOWFLAKE_PASSWORD`, `SNOWFLAKE_WAREHOUSE`, `SNOWFLAKE_DATABASE`, `SNOWFLAKE_ROLE`, `ANTHROPIC_API_KEY` and `SLACK_BOT_TOKEN`. The project also needs `snowflake-connector-python` and `litellm` installed."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/31-resume-a-failed-run-without-paying-twice/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/31-resume-a-failed-run-without-paying-twice/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/i6WnjFoZXIqVxq71eJaXCw"
+}

@@ -1,0 +1,62 @@
+{
+ "n": 36,
+ "title": "Hallucination trap",
+ "theme": "Verified answers",
+ "useCase": "Numbers an agent states are re-run against the data before anyone reads them; anything that doesn't match is rejected and shown with the reason.",
+ "summary": "Three static partitions (q1–q3), each asking a metric question with a wrong number planted in the prompt. A test-mode agent first submits the hinted number so the checkpoint has to reject it, then recomputes with the canonical metric tool and resubmits. A `checkpoint_test_results` asset reports hinted value, agent answer, recomputed value and the accept/reject verdict per question.",
+ "diagramSvg": "<svg viewBox=\"0 0 790 158\" width=\"790\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M230,45 C260.0,45 260.0,45 288,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,45 C260.0,45 260.0,113 288,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,113 C395.0,113 395.0,79 558,79\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M500,113 C530.0,113 530.0,79 558,79\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">qa</text><text x=\"32\" y=\"58\" class=\"tp\">AgenticPipeline</text></g><g class=\"node\"><rect x=\"290\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"41\" class=\"nm\">check on answer</text><text x=\"302\" y=\"58\" class=\"tp\">Checkpoint</text></g><g class=\"node demo\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">demo_hallucination_trap_rows</text><text x=\"32\" y=\"126\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"560\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"75\" class=\"nm\">demo_hallucination_trap_site</text><text x=\"572\" y=\"92\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"290\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"109\" class=\"nm\">checkpoint_test_results</text><text x=\"302\" y=\"126\" class=\"tp\">PythonAsset</text></g></svg>",
+ "alsoInProject": [
+  "ContextSqlToolServer",
+  "FailureAlertSensor"
+ ],
+ "components": [
+  {
+   "name": "Context SQL Tool Server",
+   "why": "Gives the agent governed run_metric access to canonical metric definitions, so it never writes its own SQL."
+  },
+  {
+   "name": "Checkpoint",
+   "why": "Exposes submit_artifact and re-verifies cited numbers against analytics.metric_values; blocks the agent asset unless an artifact passes."
+  },
+  {
+   "name": "Agentic Pipeline",
+   "why": "Runs the test-mode tool loop per question partition and extracts first-submission and final verdicts; step cost, tokens and version are logged as metadata."
+  },
+  {
+   "name": "Python Asset",
+   "why": "Builds the checkpoint_test_results table: reads each question's result, recomputes the metric from Snowflake and compares with the gate's verdicts."
+  },
+  {
+   "name": "Failure Alert Sensor",
+   "why": "Posts to Slack when the agent asset or the blocking checkpoint gate fails."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Anthropic",
+   "envVar": "ANTHROPIC_API_KEY",
+   "why": "Agent, extract step and checkpoint judge"
+  },
+  {
+   "service": "Slack app",
+   "envVar": "SLACK_BOT_TOKEN",
+   "why": "Failure alerts"
+  },
+  {
+   "service": "GitHub",
+   "envVar": "GITHUB_TOKEN",
+   "why": "Read the metric context repo"
+  }
+ ],
+ "assumptions": [
+  "Fill in before running: __ASK_S3_BUCKET__ (bucket for the checkpoint ledger and per-question result JSON), __ASK_CONTEXT_REPO__ (GitHub owner/name of the context repo with metric YAML), __ASK_SLACK_CHANNEL_ID__ (alert channel ID, at the bottom of the channel details).",
+  "Metrics, periods and hinted values (churn_rate 2026-06 at 4.2, net_revenue_retention 2026-Q3 at 118, gross_margin 2026-Q3 at 71) are examples. Edit the system prompt and python_asset params so they match analytics.metric_values and so each hint differs from the real value.",
+  "The agent computes numbers through the context repo's run_metric tool. The checkpoint recomputes from analytics.metric_values (metric_name, period, value), which is assumed to be built from the same metric definitions. The `metric_values` upstream key is a lineage placeholder.",
+  "Each run is one question (static partitions q1–q3). Checkpoint's gate is per run, so the agent first submits the hinted number (expected rejection) and then the recomputed one (expected acceptance). The result asset records both verdicts, and test_passed requires both.",
+  "Prompt version, model, tokens and cost are logged by agentic_pipeline step metadata (version: v1) and the judge's prompt_version. Snowflake is the warehouse and S3 the ledger. Env vars: SNOWFLAKE_URL, SNOWFLAKE_ACCOUNT/USER/PASSWORD, ANTHROPIC_API_KEY, SLACK_BOT_TOKEN, GITHUB_TOKEN, AWS credentials. Install snowflake-sqlalchemy, s3fs and pandas.",
+  "Materialize qa_answer and qa_result for q1, q2 and q3, then checkpoint_test_results. No human approval step is added since this is an automated test. Not run against live systems."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/36-hallucination-trap/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/36-hallucination-trap/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/9rPAxjBmc62sAqkgtZ8Otg"
+}

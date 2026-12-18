@@ -1,0 +1,92 @@
+{
+ "n": 35,
+ "title": "Verified metric answer",
+ "theme": "Verified answers",
+ "useCase": "Numbers an agent states are re-run against the data before anyone reads them; anything that doesn't match is rejected and shown with the reason.",
+ "summary": "The full scaffold is below. Snowflake questions feed an Anthropic tool-use agent that can only call dbt Semantic Layer metric tools and `submit_artifact`. The checkpoint re-verifies every artifact and blocks the answer asset unless one passes.",
+ "diagramSvg": "<svg viewBox=\"0 0 1600 158\" width=\"1600\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M770,45 C800.0,45 800.0,45 828,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,45 C800.0,45 800.0,113 828,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,79 C530.0,79 530.0,45 558,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,79 C530.0,79 530.0,113 558,113\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,45 C260.0,45 260.0,79 288,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,45 C395.0,45 395.0,113 558,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,113 C800.0,113 800.0,79 1368,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1040,45 C1070.0,45 1070.0,45 1098,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M1040,113 C1070.0,113 1070.0,113 1098,113\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1310,45 C1340.0,45 1340.0,79 1368,79\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1310,113 C1340.0,113 1340.0,79 1368,79\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"560\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"41\" class=\"nm\">answer_verdicts</text><text x=\"572\" y=\"58\" class=\"tp\">AgentResultToDataFrame</text></g><g class=\"node\"><rect x=\"290\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"75\" class=\"nm\">qa</text><text x=\"302\" y=\"92\" class=\"tp\">AgenticPipeline</text></g><g class=\"node\"><rect x=\"560\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"109\" class=\"nm\">check on answer</text><text x=\"572\" y=\"126\" class=\"tp\">Checkpoint</text></g><g class=\"node\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">analytics_questions</text><text x=\"32\" y=\"58\" class=\"tp\">DatabaseQuery</text></g><g class=\"node\"><rect x=\"1100\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"41\" class=\"nm\">write_answers_accepted</text><text x=\"1112\" y=\"58\" class=\"tp\">DataframeToSnowflake</text></g><g class=\"node\"><rect x=\"1100\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"109\" class=\"nm\">write_answers_rejected</text><text x=\"1112\" y=\"126\" class=\"tp\">DataframeToSnowflake</text></g><g class=\"node demo\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">demo_verified_metric_answer…</text><text x=\"32\" y=\"126\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"1370\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1382\" y=\"75\" class=\"nm\">demo_verified_metric_answer…</text><text x=\"1382\" y=\"92\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"830\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"41\" class=\"nm\">answers_accepted_rows</text><text x=\"842\" y=\"58\" class=\"tp\">Filter</text></g><g class=\"node\"><rect x=\"830\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"109\" class=\"nm\">answers_rejected_rows</text><text x=\"842\" y=\"126\" class=\"tp\">Filter</text></g></svg>",
+ "alsoInProject": [
+  "FailureAlertSensor",
+  "MCPServerResource"
+ ],
+ "components": [
+  {
+   "name": "Database Query",
+   "why": "Pulls the next unanswered question from analytics.questions, one question per run."
+  },
+  {
+   "name": "MCP Server Resource",
+   "why": "Registers the dbt Semantic Layer MCP server so the agent gets metric tools, not raw SQL."
+  },
+  {
+   "name": "Checkpoint",
+   "why": "Exposes submit_artifact, re-verifies each artifact, and blocks the agent's answer asset unless an artifact passed."
+  },
+  {
+   "name": "Agentic Pipeline",
+   "why": "Runs the tool-use loop over dbt metric tools and submit_artifact, then extracts a structured verdict. Cost, tokens and model land as step metadata."
+  },
+  {
+   "name": "Agent Result to DataFrame",
+   "why": "Turns the extracted verdict dict into a DataFrame the Snowflake sinks can write."
+  },
+  {
+   "name": "Filter",
+   "why": "Keeps only checkpoint-accepted answers for analytics.answers_accepted."
+  },
+  {
+   "name": "Filter",
+   "why": "Keeps rejected answers with their failing check for analytics.answers_rejected."
+  },
+  {
+   "name": "DataFrame to Snowflake",
+   "why": "Appends accepted answers to analytics.answers_accepted."
+  },
+  {
+   "name": "DataFrame to Snowflake",
+   "why": "Appends rejected answers plus failing_checks to analytics.answers_rejected."
+  },
+  {
+   "name": "Failure Alert Sensor",
+   "why": "Posts to Slack when the agent asset fails or the blocking checkpoint gate rejects a run."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Anthropic",
+   "envVar": "ANTHROPIC_API_KEY",
+   "why": "Agent, extraction step and checkpoint judge"
+  },
+  {
+   "service": "dbt Cloud",
+   "envVar": "DBT_TOKEN",
+   "why": "Semantic Layer access through dbt-mcp (also DBT_HOST, DBT_PROD_ENV_ID)"
+  },
+  {
+   "service": "Snowflake",
+   "envVar": "SNOWFLAKE_URL",
+   "why": "Questions, metric values and answer tables"
+  },
+  {
+   "service": "AWS S3",
+   "envVar": "AWS_ACCESS_KEY_ID",
+   "why": "Checkpoint artifact ledger (also AWS_SECRET_ACCESS_KEY)"
+  },
+  {
+   "service": "Slack app",
+   "envVar": "SLACK_BOT_TOKEN",
+   "why": "Failure and rejection alerts"
+  }
+ ],
+ "assumptions": [
+  "Placeholders to replace: the S3 ledger URL (`s3://REPLACE-ME-bucket/checkpoints`), the Slack channel ID (`C0123ABCDEF`) and the analytics.questions columns (I assumed `question_id`, `question_text`). You left all three blank. The S3 ledger needs the usual AWS credential env vars.",
+  "Env vars: SNOWFLAKE_URL (a SQLAlchemy `snowflake://` URL), SNOWFLAKE_ACCOUNT/USER/PASSWORD (for the sinks), ANTHROPIC_API_KEY, SLACK_BOT_TOKEN. dbt-mcp reads its own DBT_HOST, DBT_TOKEN and DBT_PROD_ENV_ID from the process environment (dbt Cloud Semantic Layer). Check that the stdio child inherits them. The `env:` block holds only non-secret flags, and SQL and CLI tools are disabled so the agent can't write its own metric SQL.",
+  "numbers_reproduce re-queries analytics.metric_values by metric_name and period. The agent is told to put `period` in `group_by_filters`. `context_sha_source` and `metric_definitions` are left unset (those checks pass trivially). Add them if you want definition and context-commit pinning.",
+  "I assumed the `source: {kind: upstream_asset, asset_key: ...}` fields and the `tool_use_loop`/`extract` step fields. Run `dg check defs`, or use agentic_pipeline_authoring_tools `validate_pipeline`, before the first run. The checkpoint's run_id has to reach submit_artifact through MCP request meta, so confirm in a test run that the gate check sees the artifact.",
+  "Authoritative accept/reject is the Checkpoint gate and the `answer_accepted` asset. The accepted/rejected tables use the verdict the agent extracts from submit_artifact's returned JSON. LLM metadata is automatic: agentic_pipeline step assets record model, tokens, cost and latency, and the asset code_version stands in for the prompt version. No human approval step is added, since nothing needs manual sign-off. If you want one for rejected answers, add human_approval_gate.",
+  "One question is processed per run (LIMIT 1), and no schedule is included. Add a cron_schedule or run it on demand. The checkpoint's own sensor materializes artifacts. Table names are written as `analytics.answers_*`. Make sure the connection's default schema or role can write them. dbt model and freshness checks belong to your dbt project (dagster-dbt), not this scaffold."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/35-verified-metric-answer/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/35-verified-metric-answer/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/cqicfH5LTMig9c4-og5H1A"
+}

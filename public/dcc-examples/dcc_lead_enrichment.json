@@ -1,0 +1,85 @@
+{
+ "n": 2,
+ "title": "Lead enrichment",
+ "theme": "Everyday AI on records",
+ "useCase": "An LLM step applied to every row of a table: classify, extract, enrich, tag. The first thing most teams build, and where Dagster's assets, partitions and checks make one-off scripts into something that runs every day.",
+ "summary": "A Salesforce sensor finds un-enriched leads, and a Salesforce Ingestion asset pulls their rows. An Agentic Pipeline researches them with Tavily web search and has Claude write the summary and 1–5 fit score. A Slack approval gate then holds the batch before Salesforce Record Upsert writes it back to custom fields.",
+ "diagramSvg": "<svg viewBox=\"0 0 1600 158\" width=\"1600\" role=\"img\" aria-label=\"Pipeline diagram\"><defs><marker id=\"ar\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"7\" markerHeight=\"7\" orient=\"auto\"><path d=\"M0,0L10,5L0,10z\" class=\"arh\"/></marker></defs><path class=\"edge\" d=\"M1040,79 C1070.0,79 1070.0,79 1098,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,79 C800.0,79 800.0,79 828,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M770,79 C935.0,79 935.0,79 1098,79\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M230,45 C800.0,45 800.0,79 1368,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M500,45 C530.0,45 530.0,79 558,79\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M1310,79 C1340.0,79 1340.0,79 1368,79\" marker-end=\"url(#ar)\"/><path class=\"edge demo\" d=\"M500,113 C935.0,113 935.0,79 1368,79\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,45 288,45\" marker-end=\"url(#ar)\"/><path class=\"edge\" d=\"M230,113 C260.0,113 260.0,113 288,113\" marker-end=\"url(#ar)\"/><g class=\"node\"><rect x=\"830\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"842\" y=\"75\" class=\"nm\">enriched_leads_df</text><text x=\"842\" y=\"92\" class=\"tp\">AgentResultToDataFrame</text></g><g class=\"node\"><rect x=\"560\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"572\" y=\"75\" class=\"nm\">lead_enrichment</text><text x=\"572\" y=\"92\" class=\"tp\">AgenticPipeline</text></g><g class=\"node demo\"><rect x=\"20\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"41\" class=\"nm\">enriched_leads</text><text x=\"32\" y=\"58\" class=\"tp\">DataframeFromCsv</text></g><g class=\"node demo\"><rect x=\"1370\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1382\" y=\"75\" class=\"nm\">demo_site_lead_enrichment</text><text x=\"1382\" y=\"92\" class=\"tp\">StaticSite</text></g><g class=\"node\"><rect x=\"290\" y=\"20\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"41\" class=\"nm\">sf_new_leads</text><text x=\"302\" y=\"58\" class=\"tp\">SalesforceIngestion</text></g><g class=\"node\"><rect x=\"1100\" y=\"54\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"1112\" y=\"75\" class=\"nm\">sf_lead_writeback</text><text x=\"1112\" y=\"92\" class=\"tp\">SalesforceRecordUpsert</text></g><g class=\"node\"><rect x=\"290\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"302\" y=\"109\" class=\"nm\">lead_enrichment_gate</text><text x=\"302\" y=\"126\" class=\"tp\">SlackApprovalGate</text></g><g class=\"node\"><rect x=\"20\" y=\"88\" width=\"210\" height=\"50\" rx=\"8\"/><text x=\"32\" y=\"109\" class=\"nm\">new_lead_sensor</text><text x=\"32\" y=\"126\" class=\"tp\">SalesforceRecordSensor</text></g></svg>",
+ "alsoInProject": [
+  "SalesforceResource",
+  "TavilyToolServer"
+ ],
+ "components": [
+  {
+   "name": "Salesforce Resource",
+   "why": "One shared credential for the sensor, the lead read and the write-back."
+  },
+  {
+   "name": "SalesforceRecordSensor",
+   "why": "Fires when new or updated Leads appear. The SOQL filter skips leads enriched in the last 30 days."
+  },
+  {
+   "name": "Salesforce Ingestion",
+   "why": "Reads the matching lead rows (company, website, email) into a DataFrame for the agent. No destination is set, so it returns a DataFrame."
+  },
+  {
+   "name": "Tavily Tool Server",
+   "why": "Web search tool for company size, industry and website. Clearbit is not in the catalog, so Tavily stands in for it."
+  },
+  {
+   "name": "Agentic Pipeline",
+   "why": "Research with tools, structured scoring, then a human approval gate. Prompt version, cost, tokens and model go on each asset as metadata automatically."
+  },
+  {
+   "name": "Slack Approval Gate",
+   "why": "The human-in-the-loop step. Approvers react in Slack to release the parked pipeline, no public webhook needed."
+  },
+  {
+   "name": "Agent Result to DataFrame",
+   "why": "Turns the approved JSON lead list into rows, one per lead, for the Salesforce write-back."
+  },
+  {
+   "name": "Salesforce Record Upsert",
+   "why": "Writes summary and fit score back to custom Lead fields and stamps Enriched_At__c, which drives the 30-day skip."
+  }
+ ],
+ "accounts": [
+  {
+   "service": "Salesforce",
+   "envVar": "SF_CONSUMER_KEY",
+   "why": "Connected App for reading and writing Leads"
+  },
+  {
+   "service": "Anthropic",
+   "envVar": "ANTHROPIC_API_KEY",
+   "why": "LLM summary and fit score"
+  },
+  {
+   "service": "Tavily",
+   "envVar": "TAVILY_API_KEY",
+   "why": "Web search for company data"
+  },
+  {
+   "service": "Slack app",
+   "envVar": "SLACK_BOT_TOKEN",
+   "why": "Human approval via reactions"
+  },
+  {
+   "service": "AWS",
+   "envVar": "AWS_ACCESS_KEY_ID",
+   "why": "S3 bucket for approval tokens"
+  }
+ ],
+ "assumptions": [
+  "Clearbit has no registry component and is now HubSpot-owned, so Tavily web search replaces it. For Clearbit itself, add an http_resource-based tool server.",
+  "Batch design: each sensor tick enriches up to 25 leads in one run, and one Slack approval covers the batch. Per-lead approval would need dynamic partitions.",
+  "I wrote tool_use_loop, extract and approve step fields (mcp_servers, output_schema, approval_dir, mode: park) from the README, not the per-op schema. Validate with `dg check defs`, or with agentic_pipeline_authoring_tools.",
+  "Prompt version, model, tokens and cost are emitted automatically as asset metadata (agentic_prompt_version, agentic_step_cost_usd, agentic_step_tokens). The `version: v1` on each step is the prompt version, so bump it when you edit a prompt.",
+  "Replace placeholders: S3 bucket in approval_dir, Slack channel ID and approver user IDs, and the sensor's asset_keys. The sensor lists the whole chain. Adjust the keys to match the generated asset names, and map `enriched_at` in the DataFrame (the LLM won't set it).",
+  "Skip-if-enriched-in-30-days uses Enriched_At__c in both the sensor's soql_filter and the ingestion's where_clause. Salesforce Record Upsert needs a field marked External ID. I used Id, and it may need a dedicated External ID field.",
+  "Use S3 (or another fsspec URL) for approval_dir. A local path won't work on Serverless. Add a Snowflake audit copy of enrichments with dataframe_to_snowflake if you want one. Slack alerts on failure can use failure_alert_sensor."
+ ],
+ "demoUrl": "https://ethomasii.github.io/dcc-demos/02-lead-enrichment/",
+ "aboutUrl": "https://ethomasii.github.io/dcc-demos/02-lead-enrichment/about.html",
+ "answerUrl": "https://dagster-component-ui.vercel.app/dcc-agent/share/pQG6ekPo19DL0EYknx3gTg"
+}
