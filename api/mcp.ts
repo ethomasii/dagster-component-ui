@@ -261,7 +261,10 @@ const TOOLS: Record<string, Tool> = {
     async run({ components, assumptions }) {
       const problems = await problemsIn(parts(components), assumptions ?? []);
       if (problems.length) throw new ToolError(`These would stop the project loading, or leave it incomplete:\n- ${problems.join("\n- ")}`);
-      return "No problems found. The project should load. It hasn't been run. Next: make_setup_script.";
+      return (
+        "No problems found by this server's own check of the YAML. Nothing was installed or run and `dg check defs` was not run: the setup " +
+        "script does that on the user's computer. Next: make_setup_script."
+      );
     },
   },
   make_setup_script: {
