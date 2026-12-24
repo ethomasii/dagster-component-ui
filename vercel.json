@@ -1,6 +1,7 @@
 {
   "functions": {
-    "api/dcc-agent.ts": { "maxDuration": 800 }
+    "api/dcc-agent.ts": { "maxDuration": 800 },
+    "api/mcp.ts": { "maxDuration": 60 }
   },
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/$1" },
