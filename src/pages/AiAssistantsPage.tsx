@@ -55,6 +55,49 @@ const promptBox: React.CSSProperties = {
   whiteSpace: "pre-wrap",
 };
 
+const MCP_URL = `${DEFAULT_PUBLIC_ORIGIN}/api/mcp`;
+const MCP_CLAUDE_CODE = `claude mcp add --transport http --scope user dagster-components ${MCP_URL}`;
+
+function CopyLine({ text }: { text: string }) {
+  return (
+    <div style={{ ...promptBox, display: "flex", alignItems: "center", gap: 12, margin: "0 0 12px" }}>
+      <code className="mono" style={{ flex: 1, minWidth: 0, color: "var(--text)", wordBreak: "break-word" }}>{text}</code>
+      <CopyButton text={text} label="Copy" />
+    </div>
+  );
+}
+
+/** The DCC Agent's lookups, checks and setup script, inside the reader's own AI app (api/mcp.ts). */
+function McpSection() {
+  return (
+    <section id="mcp" style={{ marginBottom: 36 }}>
+      <h2 style={{ ...sectionH2, marginTop: 0 }}>Connect Claude or ChatGPT (MCP)</h2>
+      <p style={mutedP}>
+        Connect this library to the AI app you already use, then describe the pipeline you want or paste your notes from a
+        call. It searches the components and about 400 tested examples, reads the exact fields, checks the YAML, and gives
+        you one script that sets the whole project up. No sign-in, and it can only read this library.
+      </p>
+      <CopyLine text={MCP_URL} />
+      <h3 style={toolH3}>Claude (web and desktop)</h3>
+      <p style={mutedP}>
+        Go to <strong>Customize → Connectors</strong>, choose <strong>Add custom connector</strong> and paste the address
+        above. On a Team or Enterprise plan, an owner adds it first.
+      </p>
+      <h3 style={toolH3}>ChatGPT</h3>
+      <p style={mutedP}>
+        Turn on <strong>Developer mode</strong> in Settings (your workspace admin may have to allow it), add a custom MCP
+        server with the address above, and set its authentication to none.
+      </p>
+      <h3 style={toolH3}>Claude Code</h3>
+      <CopyLine text={MCP_CLAUDE_CODE} />
+      <p style={{ ...mutedP, marginBottom: 0 }}>
+        Cursor and other apps that support MCP take the same address. To have your AI build and run the pipeline on your own
+        computer as well, connect it to Dagster Designer instead: Settings, then Connect your AI.
+      </p>
+    </section>
+  );
+}
+
 function ExamplePrompt({ text, label }: { text: string; label: string }) {
   return (
     <div style={{ marginBottom: 20 }}>
@@ -121,7 +164,7 @@ Generate a minimal \`example.yaml\` for dev only. Use only attribute keys from t
               color: "#fff",
             }}
           >
-            Use with Claude, Cursor, or Copilot
+            Use with Claude, ChatGPT, Cursor, or Copilot
           </h1>
           <p style={{ fontSize: 15, color: "rgba(255,255,255,0.85)", margin: 0, lineHeight: 1.65 }}>
             Point your coding assistant at this registry and the <span className="mono" style={{ background: "rgba(255,255,255,0.14)", color: "#fff" }}>dagster-component</span> CLI so it uses
@@ -131,6 +174,8 @@ Generate a minimal \`example.yaml\` for dev only. Use only attribute keys from t
       </PageHeroBand>
 
       <div style={{ maxWidth: 1200, margin: "0 auto", padding: "28px 24px 64px" }}>
+
+      <McpSection />
 
       {/* Section 1 — Claude Code: install the skill (recommended) */}
       {DCC_SKILL && (

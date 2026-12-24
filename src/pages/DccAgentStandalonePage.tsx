@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { Link } from "react-router-dom";
 import { Sparkles } from "lucide-react";
 import { DccAgentChatPanel, useDccAgentChat } from "../components/DccAgentWidget";
 
@@ -46,7 +47,10 @@ export function DccAgentStandalonePage() {
           <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>DCC Agent</h1>
           <p style={{ margin: "2px 0 0", fontSize: 13, color: "var(--text-muted)" }}>
             Popped out into its own window — recommends components, generates defs.yaml, and
-            can scaffold a whole project.
+            can scaffold a whole project.{" "}
+            <Link to="/ai-assistants#mcp" style={{ color: "var(--cyan)" }}>
+              Use it from Claude or ChatGPT
+            </Link>
           </p>
         </div>
         {chat.thread.length > 0 && (
