@@ -92,13 +92,14 @@ export function DesignerPage() {
             <a href="#how" className="designer-btn designer-btn--quiet">See how it works</a>
           </div>
           <p className="designer-small">For Mac (Apple Silicon), Windows and Linux. A community project by Eric Thomas, like this registry.</p>
-          <img
-            src="/designer/map.webp"
-            alt="Designer's map of a small shop: groups of connected steps for its orders, sales, help documents and AI agents"
-            width={1800}
-            height={1125}
-            className="designer-shot"
-          />
+          <figure className="designer-clip">
+            <video
+              className="designer-shot" src="/designer/build.mp4" poster="/designer/build.webp" width={1664} height={936}
+              autoPlay={!window.matchMedia("(prefers-reduced-motion: reduce)").matches} muted loop playsInline controls preload="metadata"
+              aria-label="Claude Code on the left is asked for an agent that writes notes about late orders. On the right, its steps appear on Designer's map."
+            />
+            <figcaption>Claude Code builds an agent in Designer. A real recording, played faster.</figcaption>
+          </figure>
         </div>
       </PageHeroBand>
 
@@ -131,15 +132,15 @@ export function DesignerPage() {
         <p className="designer-lead">The pictures show the real app, with the data of a made-up shop called Copper and Clay.</p>
 
         <Feature
-          id="map" title="See everything on one map" picture="step" size={[1500, 1005]}
-          alt="The step Best sellers picked on the map, with its form on the right and its table of items, quantities and euros below"
+          id="map" title="See everything on one map" picture="map" size={[1960, 1040]}
+          alt="Designer's map of the shop's steps: orders lead to late orders, then to an agent that writes notes, then to a step that asks a person first"
         >
           Every table, step and agent is a box, and lines show what feeds what. Click a box to see its data and change its settings. Colors
           tell you what ran well and what needs a look.
         </Feature>
 
         <Feature
-          id="templates" title="Start from a template" picture="templates" size={[1500, 938]}
+          id="templates" title="Start from a template" picture="templates" size={[1980, 1390]}
           alt="The Templates page, with subjects such as Messages and support, Tables and reports, and Websites and dashboards"
         >
           There are more than 160, for things like daily reports, customer messages, invoices, news, pictures and websites. Each asks a few
@@ -147,8 +148,8 @@ export function DesignerPage() {
         </Feature>
 
         <Feature
-          id="agents" title="Build AI agents you can follow" picture="agent" size={[1500, 928]}
-          alt="An agent called Inbox drawn as six connected steps, with what it cost, how long it took and what its last step answered"
+          id="agents" title="Build AI agents you can follow" picture="agent" size={[1940, 1342]}
+          alt="An agent called Inbox drawn as connected steps, with its number of runs, what it cost, how long it takes and how many answers were rated good"
           points={[
             "Steps can look things up, pick a specialist, check facts or wait for a person",
             "Every step shows what it answered, how long it took and what it cost",
@@ -159,15 +160,23 @@ export function DesignerPage() {
         </Feature>
 
         <Feature
-          id="knowledge" title="Give agents your own knowledge" picture="knowledge" size={[1500, 731]}
-          alt="A question about returning an order, typed into a knowledge base of help documents, with the matching passages below it"
+          id="chat" title="Make a chat bot that knows your numbers" picture="chat" size={[960, 1230]}
+          alt="A chat with the shop's own bot. Asked for the five best sellers this month, it lists them with their numbers and draws a bar chart"
+          points={["It looks in your tables and documents, and says which ones it used", "Turn a good answer into a test with one click"]}
+        >
+          Ask in your own words and get an answer, a chart or a file. Try it in Designer first, then let your team ask it in Slack.
+        </Feature>
+
+        <Feature
+          id="knowledge" title="Give agents your own knowledge" picture="knowledge" size={[1888, 1280]}
+          alt="A question about swapping a present, typed into a knowledge base of help documents, with the matching passages below it"
         >
           Turn documents and tables into a knowledge base that agents search before they answer. You can look inside it, and test whether it
           finds the right things.
         </Feature>
 
         <Feature
-          id="trust" title="Know what an agent did, and stay in charge" picture="receipt" size={[1336, 1342]}
+          id="trust" title="Know what an agent did, and stay in charge" picture="receipt" size={[1332, 1358]}
           alt="The receipt of one run of an agent, with what it was given, what it did and what it answered"
           points={[
             "Receipts keep what each run was given, did and answered",
@@ -179,7 +188,14 @@ export function DesignerPage() {
         </Feature>
 
         <Feature
-          id="mcp" title="Use it from Claude and other AI apps" picture="ai-apps" size={[1344, 1152]}
+          id="today" title="Start the day with one page" picture="today" size={[1940, 1390]}
+          alt="The Today page: runs, checks and what agents cost, then what each agent finished in the last day and what it answered"
+        >
+          Today shows what ran, what is late, what your agents answered and what they cost. If something waits for your yes, it is here too.
+        </Feature>
+
+        <Feature
+          id="mcp" title="Use it from Claude and other AI apps" picture="ai-apps" size={[1336, 1136]}
           alt="Designer's settings for using it from other AI apps, with a Connect button for each app"
         >
           Connect Claude, Codex, VS Code with GitHub Copilot and others through MCP, a common way for AI apps to use tools. Then ask in
@@ -187,7 +203,7 @@ export function DesignerPage() {
         </Feature>
 
         <Feature
-          id="publish" title="Publish to Dagster+ when you are ready" picture="publish" size={[1000, 984]}
+          id="publish" title="Publish to Dagster+ when you are ready" picture="publish" size={[984, 976]}
           alt="The Publish to Dagster+ window, with what won't work there yet and a choice between GitHub and straight from this computer"
         >
           Go through GitHub, so that every save updates it and you keep a history, or send it straight from your computer for a quick try.
