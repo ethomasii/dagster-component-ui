@@ -172,7 +172,7 @@ export function DesignerPage() {
           points={[
             "Receipts keep what each run was given, did and answered",
             "Tests show whether an agent still does its job after a change",
-            "Approvals wait for a person to say yes, in Designer, Slack or Teams",
+            "Approvals wait for a person to say yes, in Designer or in Slack",
           ]}
         >
           Agents make mistakes. Designer helps you notice them, and keeps people in the loop where it matters.
@@ -184,14 +184,6 @@ export function DesignerPage() {
         >
           Connect Claude, Codex, VS Code with GitHub Copilot and others through MCP, a common way for AI apps to use tools. Then ask in
           your own words: build a pipeline, find out why a run failed, or look something up in your knowledge base.
-        </Feature>
-
-        <Feature
-          id="apps" title="Make apps for colleagues" picture="apps" size={[1280, 1024]}
-          alt="The form that turns the orders table into a page where colleagues choose a date, a status and an item"
-        >
-          Turn a table into a web page where colleagues pick what they need and download the rows. They don't have to know Dagster. You choose
-          where the page is hosted and who can open it. It runs from Dagster+.
         </Feature>
 
         <Feature
