@@ -16,6 +16,7 @@ import {
   type TrustSignalHistogram,
   type TrustUrlFilter,
 } from "../lib/verification";
+import { DesignerCard } from "../components/DesignerCard";
 import { CategoryBrowseDropdown } from "../components/CategoryBrowseDropdown";
 import { countExampleIndexEntries } from "../lib/examplesSearch";
 import { requestOpenDccWidget } from "../lib/openDccWidget";
@@ -725,6 +726,8 @@ export function Home() {
 
       {!explorationActive ? (
         <>
+      <DesignerCard />
+
       {/* "At a glance" + Trust signals as one visually distinct shelf -- full-bleed band so
           the page reads as sections, not one undifferentiated scroll. */}
       <div style={{ background: "var(--bg-elevated)", borderBottom: "1px solid var(--border)" }}>

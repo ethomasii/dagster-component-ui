@@ -386,6 +386,13 @@ export function Layout({ children }: { children: ReactNode }) {
               className="site-nav-links"
             >
             <Link
+              to="/designer"
+              style={navPillStyle(loc.pathname === "/designer")}
+              title="Dagster Designer: a free app to build with these components without writing code"
+            >
+              Designer
+            </Link>
+            <Link
               to="/examples"
               style={{
                 padding: "7px 11px",
