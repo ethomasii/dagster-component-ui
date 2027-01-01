@@ -484,6 +484,13 @@ export function DesignerDbtPage() {
       <section className="designer-wrap" aria-labelledby="work">
         <h2 id="work">Made for people who live in dbt</h2>
         <Feature
+          id="steps" title="Write a model without writing SQL" picture="dbt-steps" size={[2060, 1035]}
+          alt="A dbt model opened as five steps: keep some rows, totals for each city, a new column, a rank and a sort, next to the rows they give"
+          points={["Filter, group, join, rank and more, with your real rows next to it", "Saved as plain dbt SQL anyone can read", "Open it again later and carry on with the steps"]}
+        >
+          Start from any model and pick what should happen to it. Prefer SQL? Write it here too.
+        </Feature>
+        <Feature
           id="projects" title="Several projects, side by side" picture="dbt-projects" size={[2060, 1470]}
           alt="Two dbt projects as cards, marketing and shop, and the shop's seven models with their tests and last run"
           points={["A card for each, with how its last run went", "Models one project takes from another are connected", "All of them on one map"]}
@@ -514,7 +521,7 @@ export function DesignerDbtPage() {
             ["A set you picked", "Save a selection of models under a name, and run it by hand or on a schedule."],
             ["Is the source still fresh?", "Check how old the data is before you build on it."],
             ["Your own steps next to it", "A Python step, a report or an email can follow a model."],
-            ["Changes go to Git", "Commit from the same page. Your dbt project stays a normal dbt project."],
+            ["Changes go to Git", "Commit from the same page. If the dbt project has a repository of its own, your change goes there as a pull request."],
           ]} />
         </section>
       </div>
