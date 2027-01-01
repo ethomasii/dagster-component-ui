@@ -3,10 +3,13 @@
     "api/dcc-agent.ts": { "maxDuration": 800 },
     "api/mcp.ts": { "maxDuration": 60 }
   },
+  "redirects": [
+    { "source": "/designer/branding", "destination": "/designer/apps", "permanent": false }
+  ],
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/$1" },
     { "source": "/designer", "destination": "/designer.html" },
-    { "source": "/designer/:topic(ingestions|monitors|map|dbt|branding|agents|migrate|dagster-plus)", "destination": "/designer-:topic.html" },
+    { "source": "/designer/:topic(ingestions|monitors|map|dbt|apps|agents|migrate|dagster-plus)", "destination": "/designer-:topic.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

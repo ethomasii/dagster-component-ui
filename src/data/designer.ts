@@ -37,10 +37,10 @@ export const DESIGNER_TOPICS = [
     description: "Bring in dbt projects from dbt Cloud or Git. See every model from the load that fills it to the dashboard that reads it, run what changed, and read your tests as sentences.",
   },
   {
-    path: "/designer/branding", name: "Your branding", card: "/designer/card-branding.webp",
-    teaser: "Set your colors, logo and font once. Emails, slides, charts and pages all follow.",
-    title: "Branding in Dagster Designer: reports, slides and emails that look like yours",
-    description: "Set your colors, logo, font and templates once. Every chart, slide, email, PDF and dashboard your pipelines make uses them, in every project.",
+    path: "/designer/apps", name: "Apps, dashboards and reports", card: "/designer/card-apps.webp",
+    teaser: "Dashboards, workbooks, small apps, blogs and slides, made from your data in your company's look.",
+    title: "Apps, dashboards and reports in Dagster Designer, in your company's look",
+    description: "Turn a table into a dashboard, an online workbook, a small app, a blog or a set of slides. Set your colors, logo and templates once, and everything your pipelines make uses them.",
   },
   {
     path: "/designer/agents", name: "AI agents", card: "/designer/card-agents.webp",

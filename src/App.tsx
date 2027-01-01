@@ -1,4 +1,4 @@
-import { Routes, Route } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { CatalogProvider } from "./context/CatalogContext";
 import { Home } from "./pages/Home";
@@ -23,7 +23,7 @@ import { BlogIndex } from "./pages/BlogIndex";
 import { BlogDetail } from "./pages/BlogDetail";
 import { UnifiedSearch } from "./pages/UnifiedSearch";
 import { DesignerPage } from "./pages/DesignerPage";
-import { DesignerAgentsPage, DesignerBrandingPage, DesignerDbtPage, DesignerPlusPage, DesignerIngestionsPage, DesignerMapPage, DesignerMigratePage, DesignerMonitorsPage } from "./pages/DesignerTopicPages";
+import { DesignerAgentsPage, DesignerAppsPage, DesignerDbtPage, DesignerPlusPage, DesignerIngestionsPage, DesignerMapPage, DesignerMigratePage, DesignerMonitorsPage } from "./pages/DesignerTopicPages";
 import { DccAgentStandalonePage } from "./pages/DccAgentStandalonePage";
 import { DccAgentSharedPage } from "./pages/DccAgentSharedPage";
 
@@ -40,7 +40,8 @@ export default function App() {
           <Route path="/designer/agents" element={<DesignerAgentsPage />} />
           <Route path="/designer/migrate" element={<DesignerMigratePage />} />
           <Route path="/designer/dbt" element={<DesignerDbtPage />} />
-          <Route path="/designer/branding" element={<DesignerBrandingPage />} />
+          <Route path="/designer/apps" element={<DesignerAppsPage />} />
+          <Route path="/designer/branding" element={<Navigate to="/designer/apps" replace />} />
           <Route path="/designer/dagster-plus" element={<DesignerPlusPage />} />
           <Route path="/get-started" element={<GetStartedPage />} />
           <Route path="/ai-assistants" element={<AiAssistantsPage />} />
