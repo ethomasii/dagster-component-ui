@@ -4,8 +4,8 @@ export const DESIGNER_SOURCE_URL = "https://github.com/eric-thomas-dagster/dagst
 
 /** Page title, description and picture. vite.config.ts writes them into designer.html, for search engines and link previews. */
 export const DESIGNER_META = {
-  title: "Dagster Designer: build pipelines and AI agents without writing code",
+  title: "Dagster Designer: say what you need, watch AI build it",
   description:
-    "A free desktop app for Mac, Windows and Linux. Pick a template or a component, fill in a short form, and see your data at every step. What you make is a normal Dagster project.",
+    "Turn a sentence into a working data pipeline or AI agent, and see every step on a map. A free app for Mac, Windows and Linux. What you make is a normal Dagster project.",
   image: "/designer/social.jpg",
 };
