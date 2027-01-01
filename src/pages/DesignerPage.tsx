@@ -115,36 +115,14 @@ export function DesignerPage() {
             {MOVES_FROM.map((t) => <li key={t}>{t}</li>)}
           </ul>
 
-          <Feature
-            id="migrate" title="Bring your pipelines with you" picture="migrate" size={[1344, 1440]}
-            alt="Designer's Import from another tool window, with Azure Data Factory picked from a list of eleven tools"
-          >
-            Export them from the old tool and pick the file. Designer has a migration guide for each one, and your AI follows it to rewrite
-            your jobs as a Dagster project you can open on the map. Your export stays as it was. This needs an AI program such as Claude
-            Code.
-          </Feature>
-
-          <section className="designer-wide" aria-labelledby="alteryx">
-            <h3 id="alteryx">A real Alteryx workflow, moved in about three minutes</h3>
+          <section className="designer-wide" aria-labelledby="migrate">
+            <h3 id="migrate">Bring your pipelines with you</h3>
             <p>
-              This is one of Alteryx's own weekly challenges: find the nearest warehouse for every store, and add up the miles. Each step became a step on
-              the map that you can open and change, and all ten totals match the answer saved in the Alteryx file.
+              Export them from the old tool and pick the file. Your AI, such as Claude Code, rewrites them as steps you can open and change,
+              and your export stays as it was. This is one of Alteryx's own weekly challenges, moved in about three minutes: all ten totals
+              match the answer saved in the Alteryx file.
             </p>
             <Walkthrough name="walk-migrate" label="An Alteryx workflow is imported into Dagster Designer, appears on the map as steps, and gives the same ten totals." note="The workflow is one of Alteryx's public weekly challenges." />
-          </section>
-
-          <section className="designer-wide" aria-labelledby="moved">
-            <h3 id="moved">A nightly Data Factory pipeline, rewritten in five and a half minutes</h3>
-            <p>
-              We tried it on a small made-up factory: three copies, two stored procedures and a nightly trigger. Claude rewrote all of it, kept
-              the order, retries and schedule, and wrote tests that pass. It also listed what works differently, and the keys to fill in.
-            </p>
-            <a href="/designer/moved.webp" target="_blank" rel="noreferrer" aria-label="A nightly Data Factory pipeline, rewritten in five and a half minutes: open the picture">
-              <img
-                src="/designer/moved.webp" width={1936} height={840} loading="lazy" className="designer-shot"
-                alt="The moved pipeline on Designer's map: orders, customers and stock are copied to the lake, then lead to daily sales and a reorder list"
-              />
-            </a>
           </section>
 
           <Feature
@@ -188,13 +166,10 @@ export function DesignerPage() {
       <div className="designer-band">
         <section className="designer-wrap" aria-labelledby="better-title">
           <h2 id="better-title" className="designer-big">It helps you make it better</h2>
-          <p className="designer-lead">You don't have to know what good looks like. Designer tells you what it sees.</p>
+          <p className="designer-lead">Designer tells you what it sees, in plain words.</p>
           <div className="designer-pairs designer-pairs--three">
-            <div><h3>Your data</h3><p>Suggests the next cleaning step, from what is in the rows.</p></div>
-            <div><h3>Your checks</h3><p>Lists what nobody is watching yet, and which checks would suit it.</p></div>
-            <div><h3>Your runs</h3><p>Explains in plain words why one failed, and can fix it. You see every changed line, and can undo it.</p></div>
+            <div><h3>Your runs</h3><p>Explains why one failed, and can fix it. You see every changed line, and can undo it.</p></div>
             <div><h3>Your code</h3><p>Select a few lines in the built-in editor and ask what they do, or how to improve them.</p></div>
-            <div><h3>Your agents</h3><p>Reads how they have been doing, and suggests changes to try.</p></div>
             <div><h3>Before you publish</h3><p>Finds what works on your computer but won't on Dagster+.</p></div>
           </div>
         </section>
