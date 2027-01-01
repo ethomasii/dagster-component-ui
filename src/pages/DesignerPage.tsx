@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { DownloadButton, Feature, TopicCards, usePageTitle } from "../components/DesignerParts";
+import { DownloadButton, Feature, TopicCards, usePageTitle, Walkthrough } from "../components/DesignerParts";
 import { PageEyebrow } from "../components/PageEyebrow";
 import { PageHeroBand } from "../components/PageHeroBand";
 import { useCatalog } from "../context/CatalogContext";
@@ -123,6 +123,15 @@ export function DesignerPage() {
             your jobs as a Dagster project you can open on the map. Your export stays as it was. This needs an AI program such as Claude
             Code.
           </Feature>
+
+          <section className="designer-wide" aria-labelledby="alteryx">
+            <h3 id="alteryx">A real Alteryx workflow, moved in about three minutes</h3>
+            <p>
+              This is one of Alteryx's own weekly challenges: find the nearest warehouse for every store, and add up the miles. Each step became a step on
+              the map that you can open and change, and all ten totals match the answer saved in the Alteryx file.
+            </p>
+            <Walkthrough name="walk-migrate" label="An Alteryx workflow is imported into Dagster Designer, appears on the map as steps, and gives the same ten totals." note="The workflow is one of Alteryx's public weekly challenges." />
+          </section>
 
           <section className="designer-wide" aria-labelledby="moved">
             <h3 id="moved">A nightly Data Factory pipeline, rewritten in five and a half minutes</h3>

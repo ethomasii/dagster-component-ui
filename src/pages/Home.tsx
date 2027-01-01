@@ -1088,7 +1088,6 @@ function TrustSignalsStrip({
       )}
       <div style={{ display: "flex", flexWrap: "wrap", gap: compact ? 5 : 8, alignItems: "center", rowGap: compact ? 5 : 8 }}>
         {pill("code", "Code OK", h.validatedCode, "validation.level code")}
-        {pill("infra", "Infra OK", h.validatedInfra, "validation.level infra")}
         {pill("live", "Live OK", h.validatedLive, "validation.level live")}
         {pill("ci", "CI", h.ciSmoke, "verification.status ci_smoke")}
         {pill("manual", "Manual", h.manualSpotCheck, "verification.status manual_spot_check")}
@@ -1102,7 +1101,7 @@ function TrustSignalsStrip({
 
 function formatTrustHistogramSummary(total: number, h: TrustSignalHistogram): string {
   if (!total) return "Loading…";
-  const validated = h.validatedCode + h.validatedInfra + h.validatedLive;
+  const validated = h.validatedCode + h.validatedLive;
   const recorded = h.ciSmoke + h.manualSpotCheck + h.communityOk;
   return `${validated} validated · ${recorded} checked · ${h.unverified} unverified`;
 }

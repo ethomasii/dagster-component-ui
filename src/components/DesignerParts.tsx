@@ -55,14 +55,14 @@ export function Wide({ id, title, picture, alt, size, children }: { id: string; 
 }
 
 /** A short film of the real app, with what happens written under it. */
-export function Walkthrough({ name, label }: { name: string; label: string }) {
+export function Walkthrough({ name, label, note = "The shop, Copper and Clay, is made up." }: { name: string; label: string; note?: string }) {
   return (
     <figure className="designer-clip designer-walk">
       <video
         className="designer-shot" src={`/designer/${name}.mp4`} poster={`/designer/${name}.webp`} width={1280} height={775}
         autoPlay={!window.matchMedia("(prefers-reduced-motion: reduce)").matches} muted loop playsInline controls preload="metadata" aria-label={label}
       />
-      <figcaption>Recorded in the real app, with the waiting cut short. The shop, Copper and Clay, is made up.</figcaption>
+      <figcaption>Recorded in the real app, with the waiting cut short. {note}</figcaption>
     </figure>
   );
 }
