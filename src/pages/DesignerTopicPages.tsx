@@ -72,6 +72,30 @@ export function DesignerIngestionsPage() {
       </section>
 
       <div className="designer-band">
+        <section className="designer-wrap" aria-labelledby="connections">
+          <h2 id="connections">Connect once, use it everywhere</h2>
+          <p className="designer-lead">
+            A connection is one account or database, set up in one place. Every load, check, agent and report that needs it uses that one. Change the password
+            once, and all of them have it.
+          </p>
+          <Wide
+            id="shared" title="See what each connection is used for" picture="connections" size={[2092, 1085]}
+            alt="The Connections page: DuckDB with the buttons Watch its tables, Use in a step, Use in an agent and Test, and Slack with what uses it"
+          >
+            Test it, watch its tables, or start a new step from it. Agents get their tools from here too, and you say which tables they may read.
+          </Wide>
+          <Pairs three items={[
+            ["More than 400 to choose from", "Snowflake, Postgres, BigQuery, S3, Slack, Salesforce and many more."],
+            ["Keys stay out of the code", "A connection names its key. The key itself is kept apart, and never goes into Git."],
+            ["A different one in production", "The same steps can use a test database on your computer and the real one on Dagster+."],
+            ["Take it from Dagster+", "Keys your company already has there can be copied to your computer, so you can try things before you publish."],
+            ["Use it in the next project", "Copy a connection from another project, with one click."],
+            ["It's a Dagster resource", "The standard way in Dagster to share a connection. Code your team writes can use the same one."],
+          ]} />
+        </section>
+      </div>
+
+      <div>
         <section className="designer-wrap" aria-labelledby="going">
           <h2 id="going">Know how every load is going</h2>
           <p className="designer-lead">See what ran, what is late and what failed, without reading logs.</p>
@@ -175,6 +199,22 @@ export function DesignerMapPage() {
           ["Pull a line", "Drag from the dot on a step, let go anywhere, and pick what comes next."],
         ]} />
 
+        <section aria-labelledby="preview" style={{ marginTop: 64 }}>
+          <h2 id="preview">Look at the data, right under the map</h2>
+          <p className="designer-lead">
+            Click any step and its rows open below it. No query to write, no other tool to open. Turn on Profile, and it tells you what is really in each column.
+          </p>
+          <Walkthrough name="walk-preview" label="The Customers step is clicked on the map. Its rows open below, then statistics for each column, then a full profile with charts." />
+          <Pairs three items={[
+            ["Before and after", "Switch between what went into a step and what came out of it."],
+            ["Blanks stand out", "A bar on each column shows how full it is, and how many are missing."],
+            ["A profile of every column", "Different values, blanks, lowest, highest and average, how the numbers are spread, and the most common values."],
+            ["As many rows as you need", "From a quick look at 100 up to 10,000."],
+            ["Clean it there and then", "Press Transform to fix what you found, and keep it as a new step."],
+            ["Find trouble early", "Duplicates, odd spellings and impossible numbers show here, before they reach a report."],
+          ]} />
+        </section>
+
         <Wide
           id="step" title="Click a step to see inside it" picture="map-step" size={[2108, 1404]}
           alt="Customers picked on the map, with its rows below and its settings at the right"
@@ -217,8 +257,8 @@ export function DesignerMapPage() {
 export function DesignerAgentsPage() {
   return (
     <Topic
-      path="/designer/agents" heading="AI agents that show their work"
-      intro="Draw what it should do, try it on real examples, and see every answer it gave and what it cost. It runs as part of your pipeline, on its schedule."
+      path="/designer/agents" heading="AI agents you can put in charge of real work"
+      intro="Because you can see what they do, say what they may do, test them, and stop them. They run as part of your pipeline, on your data and on its schedule."
     >
       <section className="designer-wrap" aria-labelledby="watch">
         <h2 id="watch">Draw your own</h2>
@@ -234,38 +274,152 @@ export function DesignerAgentsPage() {
       </section>
 
       <div className="designer-band">
-        <section className="designer-wrap" aria-labelledby="trust">
-          <h2 id="trust">Know what it did</h2>
+        <section className="designer-wrap" aria-labelledby="control">
+          <h2 id="control">You stay in charge</h2>
+          <p className="designer-lead">Instructions are requests, and an AI can ignore a request. These are limits: the run checks them itself, whatever the AI says.</p>
+          <Walkthrough name="walk-govern" label="The page of an agent: its runs and cost, what it may do and spend, when it sends a message, its tests, and its earlier versions." />
           <Feature
-            id="receipt" title="A receipt for every run" picture="agent-receipt" size={[1336, 1412]}
-            alt="A receipt: what went in, what the agent answered, and each step with its time and cost"
-            points={["What each step was given, and what it said", "How long it took and what it cost", "Say whether the answer was good, and turn it into a test"]}
+            id="limits" title="Say what it may do" picture="agent-limits" size={[1954, 972]}
+            alt="What the Inbox agent is allowed to do: a person has to approve, at most 50 cents a run, at most 20 questions to an AI, which websites and keys it may use"
+            points={["The most one run may spend, in dollars", "How often it may ask an AI, and for how long", "Which websites it can reach, and which keys it can read", "Which tables it can look in, and whether it can change anything", "What happens at a limit: the run stops and says why"]}
           >
-            No guessing why it said something.
+            All of it on one page, in plain words.
+          </Feature>
+          <Pairs three items={[
+            ["A person says yes", "It can stop and wait for a yes before it sends or changes anything. Answer in Designer, Slack or Teams."],
+            ["It tells you when it goes wrong", "A message in Slack, Teams or email when it fails, costs more than twice the usual, or its answers get worse."],
+            ["A plan B", "If one AI is down, it can try again or go on with another."],
+          ]} />
+        </section>
+      </div>
+
+      <section className="designer-wrap" aria-labelledby="trust">
+        <h2 id="trust">Know what it did, and why</h2>
+        <Wide
+          id="health" title="How each agent is doing" picture="agent-overview" size={[1954, 1731]}
+          alt="The Inbox agent's overview: how it works as a picture, what it said last, and a list of its runs"
+        >
+          How often it ran, what it cost, and how many of its answers people thought were good.
+        </Wide>
+        <Feature
+          id="receipt" title="A receipt for every run" picture="agent-receipt" size={[1336, 1412]}
+          alt="A receipt: what went in, what the agent answered, and each step with its time and cost"
+          points={["What each step was given, and what it said", "How long it took and what it cost", "Say whether the answer was good, and turn it into a test", "Kept in your own database if you like, for when somebody asks later"]}
+        >
+          No guessing why it said something.
+        </Feature>
+        <Feature
+          id="cost" title="Know where the money goes" picture="agent-cost" size={[1954, 1197]}
+          alt="Time and cost for each step of the Inbox agent"
+        >
+          Cost and time for each run and for each step, so you can see which step is worth a cheaper AI.
+        </Feature>
+      </section>
+
+      <div className="designer-band">
+        <section className="designer-wrap" aria-labelledby="better">
+          <h2 id="better">Make it better without breaking it</h2>
+          <p className="designer-lead">Small changes to an agent can have big effects. Find out before your customers do.</p>
+          <Feature
+            id="tests" title="Test it like you test anything else" picture="agent-tests" size={[1954, 557]}
+            alt="A test of the Shop helper agent: a question about swapping a teapot, passed in 27 seconds"
+            points={["Write examples and say what a good answer does, or have some suggested", "While testing it only looks. It says what it would have changed", "The tests go along to Dagster+ as checks"]}
+          >
+            After a change, one click shows whether it still does its job.
           </Feature>
           <Feature
-            id="talk" title="Ask it things" picture="chat" size={[960, 1230]}
-            alt="A chat in which an agent names the five best-selling items and draws a chart of them"
-            points={["In Designer, Slack or Teams", "It can look in your tables and draw a chart", "It can search your documents, and tell you where the answer came from"]}
+            id="history" title="Go back to the one that worked" picture="agent-history" size={[1954, 470]}
+            alt="The history of the Inbox agent: two versions, how each one did, and a button to go back"
           >
-            An agent can be a chat bot for your team, with your data and documents behind it.
+            Every change is kept in Git, with how the agent did after it.
+          </Feature>
+          <Pairs three items={[
+            ["Compare before you switch", "Put the same questions to another AI, or to an earlier version, and see both answers side by side."],
+            ["Suggestions from its own runs", "It reads the runs and ratings, and suggests what to change. You decide, and try it first."],
+            ["Ratings count", "A thumbs up or down, in Designer or as a reaction in Slack, shows in its score."],
+          ]} />
+        </section>
+      </div>
+
+      <section className="designer-wrap" aria-labelledby="more">
+        <h2 id="more">Give it a real job</h2>
+        <Feature
+          id="talk" title="Ask it things" picture="chat" size={[960, 1230]}
+          alt="A chat in which an agent names the five best-selling items and draws a chart of them"
+          points={["In Designer, Slack or Teams", "It can look in your tables and draw a chart", "It can search your documents, and tell you where the answer came from", "It can remember people, each of them apart"]}
+        >
+          An agent can be a chat bot for your team, with your data and documents behind it.
+        </Feature>
+        <Pairs three items={[
+          ["Starts when your data does", "On a schedule, when new rows come in, when a file arrives, or when somebody asks."],
+          ["Works on your tables", "It reads what the steps before it made, and the steps after it use its answer."],
+          ["Agents that ask each other", "One can ask a specialist. Each has its own receipt and its own limits."],
+          ["Looks after your pipelines", "It can explain a failed run, suggest a fix and open a pull request for you to approve."],
+          ["Any AI", "Claude, ChatGPT, Gemini, Grok, one that runs on your own computer, or the AI app you already pay for."],
+          ["From the tools you use", "Ask Claude, Codex or VS Code to build or run your agents. They can connect to Designer."],
+        ]} />
+        <p className="designer-lead" style={{ marginTop: 28 }}>
+          Nothing about them is special to Designer. Runs, costs and checks are kept in Dagster, so they are there on Dagster+ too.{" "}
+          <Link to="/designer/dagster-plus">Change an agent that is already live</Link>.
+        </p>
+      </section>
+    </Topic>
+  );
+}
+
+export function DesignerPlusPage() {
+  return (
+    <Topic
+      path="/designer/dagster-plus" heading="Fix what's live, without holding your breath"
+      intro="Sign in to your Dagster+ organization and see what runs there. Change it, try it on your own computer, and send it back when you are sure."
+      small="Dagster+ is the hosted version of Dagster, made by Dagster Labs. Designer also works without it."
+    >
+      <section className="designer-wrap" aria-labelledby="see">
+        <h2 id="see">Open what you already have</h2>
+        <p className="designer-lead">Sign in with your browser and pick a deployment. It doesn't have to be made with Designer.</p>
+        <Wide
+          id="live" title="Your live pipelines, with the same buttons" picture="plus-agents" size={[2092, 1440]}
+          alt="Agents that run on Dagster+, each drawn as steps with the buttons Details, Edit and Show on the map, and what the last run cost"
+        >
+          The map, the loads, the checks, the schedules, the runs and the agents, with how each of them is doing.
+        </Wide>
+      </section>
+
+      <div className="designer-band">
+        <section className="designer-wrap" aria-labelledby="change">
+          <h2 id="change">Change it, try it, send it back</h2>
+          <Pairs three items={[
+            ["1. Edit or add", "Change a step or an agent in the same editor as on your computer, or add a new one."],
+            ["2. Try it here", "Run it on your own computer first, with the keys copied from Dagster+. What is live stays as it is."],
+            ["3. Send it", "It becomes a pull request. Dagster+ can build a separate copy to try. It goes live when your team merges it."],
+          ]} />
+          <Feature
+            id="sandbox" title="A safe place to try things" picture="plus-sandbox" size={[852, 546]}
+            alt="The Designer sandbox menu: copy keys from Dagster+, make a pull request from a component, or publish directly"
+            points={["Dagster on your computer, next to what is live", "Copy the keys you need with one click. They are stored apart from the code", "They are the real keys, so what you run uses your real databases. Designer says so"]}
+          >
+            Nothing you do here changes Dagster+ until you publish it.
+          </Feature>
+          <Feature
+            id="ready" title="Know what won't work, before you publish" picture="plus-publish" size={[1000, 1085]}
+            alt="The Publish to Dagster+ window lists ten things that won't work there yet, each with what to do about it"
+            points={["Files that are only on your computer", "Keys that Dagster+ doesn't have yet", "Results that would be gone after a run", "Each with what to do about it"]}
+          >
+            Some things work on a laptop and not in the cloud. Designer looks for them and tells you first.
           </Feature>
         </section>
       </div>
 
-      <section className="designer-wrap" aria-labelledby="control">
-        <h2 id="control">You stay in charge</h2>
+      <section className="designer-wrap" aria-labelledby="ways">
+        <h2 id="ways">Your way of working stays yours</h2>
         <Pairs three items={[
-          ["A person says yes", "It can wait for a yes before it sends or changes anything, in Designer or in Slack."],
-          ["Limits", "Say how much it may spend, and which websites and keys it may use."],
-          ["Tests", "Try it on examples with the answers you expect, each time you change it."],
-          ["Any AI", "Use the Claude, ChatGPT or other AI app you already pay for, or a key for nearly any model."],
-          ["A memory", "It can remember earlier talks, for each person apart."],
-          ["Every version kept", "Changes are in Git, so you can see them and go back."],
+          ["Through GitHub", "Publish once, and every save after that updates Dagster+."],
+          ["Or straight from your computer", "No repository needed. Good for a quick try."],
+          ["Reviewed like any code", "Your team sees the lines that changed, and the tests you have on GitHub run on them."],
+          ["Drafts", "Keep a few changes waiting, and send them when they are ready."],
+          ["Take it back", "Every change that went through GitHub can be undone there, like any other."],
+          ["Nothing of ours to install there", "It runs as a normal Dagster project, with components from this site."],
         ]} />
-        <p className="designer-lead" style={{ marginTop: 28 }}>
-          Running on Dagster+? You can change, test and follow your agents there from Designer too.
-        </p>
       </section>
     </Topic>
   );

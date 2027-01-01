@@ -14,7 +14,6 @@ export type ManifestVerificationStatus =
 export type VerificationStatus =
   | ManifestVerificationStatus
   | "validated_code"
-  | "validated_infra"
   | "validated_live";
 
 export interface ManifestVerification {
@@ -26,7 +25,7 @@ export interface ManifestVerification {
 }
 
 /** New-style manifest validation block (parallel to optional `verification`). */
-export type ManifestValidationLevel = "code" | "infra" | "live";
+export type ManifestValidationLevel = "code" | "live";
 
 export interface ManifestValidation {
   level: ManifestValidationLevel;

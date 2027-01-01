@@ -32,8 +32,14 @@ export const DESIGNER_TOPICS = [
   },
   {
     path: "/designer/agents", name: "AI agents", card: "/designer/card-agents.webp",
-    teaser: "Build them from a picture, test them, limit them, and see what each answer cost.",
-    title: "AI agents in Dagster Designer: build, test and keep an eye on them",
+    teaser: "Say what they may do and spend, have them wait for your yes, test them, and see every answer.",
+    title: "AI agents in Dagster Designer: build them, limit them, test them",
     description: "Start from a ready-made agent or draw your own. Test it on examples, set what it may do and spend, have it wait for a yes, and see every answer it gave.",
+  },
+  {
+    path: "/designer/dagster-plus", name: "Work with Dagster+", card: "/designer/card-dagster-plus.webp",
+    teaser: "Open what's live, change it, try it on your computer, and send it back.",
+    title: "Change what runs on Dagster+ with Dagster Designer, and try it first",
+    description: "Sign in to your Dagster+ organization, edit or add steps and agents, test them on your own computer with the same keys, and publish as a pull request.",
   },
 ] as const;

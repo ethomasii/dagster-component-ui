@@ -41,20 +41,12 @@ function validationLevelPresentation(level: ManifestValidationLevel): {
           "Catalog validation at code level (schema, codegen, or CI). Treat as recorded assurance—not a substitute for your own env checks.",
         tone: "positive",
       };
-    case "infra":
-      return {
-        status: "validated_infra",
-        shortLabel: "Infra OK",
-        labelBase:
-          "Catalog validation at infrastructure level (deploy wiring, integration checks, or similar).",
-        tone: "positive",
-      };
     case "live":
       return {
         status: "validated_live",
         shortLabel: "Live OK",
         labelBase:
-          "Catalog validation in a live or staging environment.",
+          "It was run for real and did what it should, against the real service or the same software running locally.",
         tone: "positive",
       };
     default: {
@@ -124,10 +116,11 @@ export function resolveVerification(c: ManifestComponent): ResolvedVerification 
   }
 
   const val = c.validation;
-  const level = val?.level;
+  // "infra" is an older word for the real software run locally, which counts as live.
+  const level = (val?.level as string) === "infra" ? "live" : val?.level;
   if (
     val &&
-    (level === "code" || level === "infra" || level === "live")
+    (level === "code" || level === "live")
   ) {
     const { status, shortLabel, labelBase, tone } = validationLevelPresentation(level);
     const checkedAt = trimDate(val);
@@ -204,7 +197,6 @@ export function countVerificationBreakdown(components: ManifestComponent[]): {
 export type TrustSignalHistogram = {
   total: number;
   validatedCode: number;
-  validatedInfra: number;
   validatedLive: number;
   ciSmoke: number;
   manualSpotCheck: number;
@@ -217,7 +209,6 @@ export function countTrustSignalHistogram(components: ManifestComponent[]): Trus
   const h: TrustSignalHistogram = {
     total: components.length,
     validatedCode: 0,
-    validatedInfra: 0,
     validatedLive: 0,
     ciSmoke: 0,
     manualSpotCheck: 0,
@@ -230,9 +221,6 @@ export function countTrustSignalHistogram(components: ManifestComponent[]): Trus
     switch (status) {
       case "validated_code":
         h.validatedCode += 1;
-        break;
-      case "validated_infra":
-        h.validatedInfra += 1;
         break;
       case "validated_live":
         h.validatedLive += 1;
@@ -271,7 +259,6 @@ export function communityHelpfulCount(c: ManifestComponent): number {
 export type TrustUrlFilter =
   | ""
   | "live"
-  | "infra"
   | "code"
   | "validated"
   | "verified"
@@ -285,7 +272,6 @@ export function normalizeTrustFilterParam(raw: string | null | undefined): Trust
   const v = (raw ?? "").trim().toLowerCase();
   if (
     v === "live" ||
-    v === "infra" ||
     v === "code" ||
     v === "validated" ||
     v === "verified" ||
@@ -306,13 +292,11 @@ export function componentMatchesTrustUrlFilter(c: ManifestComponent, filter: Tru
   switch (filter) {
     case "live":
       return status === "validated_live";
-    case "infra":
-      return status === "validated_infra";
     case "code":
       return status === "validated_code";
     case "validated":
       return (
-        status === "validated_live" || status === "validated_infra" || status === "validated_code"
+        status === "validated_live" || status === "validated_code"
       );
     case "verified":
       return status !== "not_recorded" && status !== "known_issue";
@@ -335,8 +319,6 @@ export function trustFilterHeading(filter: TrustUrlFilter): string {
   switch (filter) {
     case "live":
       return "Live OK";
-    case "infra":
-      return "Infra OK";
     case "code":
       return "Code OK";
     case "validated":
@@ -364,7 +346,6 @@ export function trustFilterHeading(filter: TrustUrlFilter): string {
  */
 export const TRUST_FILTER_CHIPS: { trust: Exclude<TrustUrlFilter, "">; label: string; hint: string }[] = [
   { trust: "code", label: "Code OK", hint: "manifest validation.level code" },
-  { trust: "infra", label: "Infra OK", hint: "manifest validation.level infra" },
   { trust: "live", label: "Live OK", hint: "manifest validation.level live" },
   { trust: "ci", label: "CI", hint: "verification.status ci_smoke" },
   { trust: "manual", label: "Manual", hint: "verification.status manual_spot_check" },
