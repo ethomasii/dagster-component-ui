@@ -529,6 +529,83 @@ export function DesignerDbtPage() {
   );
 }
 
+export function DesignerBrandingPage() {
+  return (
+    <Topic
+      path="/designer/branding" heading="Everything you send out looks like you made it"
+      intro="Set your colors, logo and font once. Every report, slide, email and dashboard your pipelines make uses them from then on."
+    >
+      <section className="designer-wrap" aria-labelledby="same">
+        <h2 id="same">One report, two companies</h2>
+        <p className="designer-lead">The steps and the numbers are the same. Only the branding is different.</p>
+        <Wide
+          id="two" title="Slides, pages and emails change together" picture="branding-two" size={[2000, 1233]}
+          alt="The same December report for two made-up companies. Copper and Clay in terracotta with a serif font, Harbor and Pine in teal with a plain one: a title slide, a web page, a slide with a chart and an email each"
+        >
+          Nobody lined these up by hand. Each company picked its colors, its logo and its font, and ran the same project.
+        </Wide>
+      </section>
+
+      <section className="designer-wrap" aria-labelledby="watch">
+        <h2 id="watch">See it change</h2>
+        <Walkthrough name="walk-branding" label="On the Branding page in Dagster Designer the look switches from one company to another, and AI then draws a set of slides in its colors." />
+      </section>
+
+      <div className="designer-band">
+        <section className="designer-wrap" aria-labelledby="what">
+          <h2 id="what">What follows your branding</h2>
+          <Pairs three items={[
+            ["Files", "PowerPoint, Word, Excel and PDF, with your logo and font."],
+            ["Emails", "Reports and alerts that look right in a mail program and on a phone."],
+            ["Pages", "Web pages, dashboards, and the page with your data checks."],
+          ]} />
+        </section>
+      </div>
+
+      <section className="designer-wrap" aria-labelledby="make">
+        <h2 id="make">Made to be shown to people</h2>
+        <Feature
+          id="slides" title="Describe the slides you want" picture="branding-slides" size={[1164, 842]}
+          alt="Eight slides drawn for Copper and Clay: an opening slide with a landscape, a new part, three big numbers, a chart, a table, a few points, a quote and a closing slide"
+          points={["See every slide before you keep it", "Ask for changes until it is right", "Your pipeline fills them with real numbers on each run"]}
+        >
+          Say "calm, lots of empty space, big numbers", and AI draws a set in your colors. You keep an ordinary PowerPoint file.
+        </Feature>
+        <Feature
+          id="charts" title="Charts that belong together" picture="branding-charts" size={[2000, 1124]}
+          alt="A line chart, a ring chart, three number tiles and a funnel in the colors of Copper and Clay"
+          points={["Lines, bars, rings, funnels, number tiles and more", "Colors people with color blindness can tell apart", "Text that stays readable on any of your colors"]}
+        >
+          Give one color or a whole set. The rest is picked to go with it.
+        </Feature>
+      </section>
+
+      <div className="designer-band">
+        <section className="designer-wrap" aria-labelledby="own">
+          <h2 id="own">You already have templates? Use those</h2>
+          <Pairs three items={[
+            ["Your PowerPoint file", "Use the slides your company already has. Your pipeline picks the one it needs and fills it in."],
+            ["Word and Excel", "Write {{title}} or any name of your own where something should go."],
+            ["Your letterhead", "PDF reports are printed on it, with the edges kept free."],
+            ["Your font", "Add its files, and charts and PDFs look right wherever they are made."],
+            ["Pictures", "Photos and backgrounds your slides can use."],
+            ["From Notion or Google Drive", "Paste a link to the page where your files are, and pick what you need."],
+          ]} />
+        </section>
+      </div>
+
+      <section className="designer-wrap" aria-labelledby="share">
+        <h2 id="share">Set it up once, for all your projects</h2>
+        <Pairs three items={[
+          ["Work and personal", "Keep several brandings on your computer, and pick one for each project."],
+          ["One for the whole team", "Keep it in a Git repository. Change the logo there, and projects that keep up with it have it the next time they are published."],
+          ["If that can't be reached", "Your project goes on with the last copy it has, so a report never comes out bare."],
+        ]} />
+      </section>
+    </Topic>
+  );
+}
+
 export function DesignerPlusPage() {
   return (
     <Topic
