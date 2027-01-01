@@ -31,6 +31,12 @@ export const DESIGNER_TOPICS = [
     description: "See every step, what feeds it and how it went. Click a step to look at its rows, clean them or change its settings. Drag in a new one.",
   },
   {
+    path: "/designer/dbt", name: "dbt", card: "/designer/card-dbt.webp",
+    teaser: "Your dbt projects side by side, and what loads and uses every model.",
+    title: "dbt in Dagster Designer: your models, and everything around them",
+    description: "Bring in dbt projects from dbt Cloud or Git. See every model from the load that fills it to the dashboard that reads it, run what changed, and read your tests as sentences.",
+  },
+  {
     path: "/designer/agents", name: "AI agents", card: "/designer/card-agents.webp",
     teaser: "Say what they may do and spend, have them wait for your yes, test them, and see every answer.",
     title: "AI agents in Dagster Designer: build them, limit them, test them",

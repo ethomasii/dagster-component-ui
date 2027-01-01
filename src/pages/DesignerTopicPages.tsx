@@ -451,6 +451,77 @@ export function DesignerMigratePage() {
   );
 }
 
+export function DesignerDbtPage() {
+  return (
+    <Topic
+      path="/designer/dbt" heading="Your dbt models, and everything around them"
+      intro="dbt knows your models. Designer also knows what loads the data and who uses the result, so you see the whole way on one screen and run it as one."
+    >
+      <section className="designer-wrap" aria-labelledby="watch">
+        <h2 id="watch">Half a minute with two dbt projects</h2>
+        <Walkthrough name="walk-dbt" label="Two dbt projects in Dagster Designer: the models of one, how they connect, one model with its tests and rows, and all of it on the map." />
+
+        <Wide
+          id="whole-way" title="From the load to the dashboard" picture="dbt-lineage" size={[2000, 650]}
+          alt="Lineage of a dbt project: three loads fill its source tables, which feed staging models, order totals and best customers, and then a weekly report, a dashboard and a model in another dbt project"
+        >
+          Your models are in the middle. On the left is what fills their tables, on the right who reads them, also when that is another
+          dbt project. Something wrong with a number? Follow the line back.
+        </Wide>
+      </section>
+
+      <div className="designer-band">
+        <section className="designer-wrap" aria-labelledby="bring">
+          <h2 id="bring">Bring your project as it is</h2>
+          <Pairs three items={[
+            ["From dbt Cloud", "Connect with an API key, or pick the files you exported. Its jobs and schedules come along."],
+            ["From Git", "Give the address of the repository. Your models, tests and docs stay where they are."],
+            ["A new one", "Start empty, on the database you already use."],
+          ]} />
+        </section>
+      </div>
+
+      <section className="designer-wrap" aria-labelledby="work">
+        <h2 id="work">Made for people who live in dbt</h2>
+        <Feature
+          id="projects" title="Several projects, side by side" picture="dbt-projects" size={[2060, 1470]}
+          alt="Two dbt projects as cards, marketing and shop, and the shop's seven models with their tests and last run"
+          points={["A card for each, with how its last run went", "Models one project takes from another are connected", "All of them on one map"]}
+        >
+          Most teams have more than one. Pick a card and you see that project's models, tests and docs.
+        </Feature>
+        <Feature
+          id="model" title="One model, all you want to know" picture="dbt-model" size={[878, 1260]}
+          alt="The best customers model: what it is, its two tests, what it is made from and who uses it"
+          points={["Its rows, without opening another tool", "Where each column comes from", "What changed since the last commit"]}
+        >
+          Click a model to see what it is, how it went, what it is made from and who would notice if it broke.
+        </Feature>
+        <Feature
+          id="tests" title="Tests you can read" picture="dbt-tests" size={[2060, 1120]}
+          alt="Twelve passed tests written as sentences, such as: order id never appears twice"
+        >
+          "order_id never appears twice" says more than "unique". Add one with a few clicks. They are ordinary dbt tests in your own files.
+        </Feature>
+      </section>
+
+      <div className="designer-band">
+        <section className="designer-wrap" aria-labelledby="run">
+          <h2 id="run">Run less, and at the right moment</h2>
+          <Pairs three items={[
+            ["Only what changed", "One button runs the models you changed since your last commit."],
+            ["When the data is in", "Start your models after a load has finished, and not at an hour you hope is late enough."],
+            ["A set you picked", "Save a selection of models under a name, and run it by hand or on a schedule."],
+            ["Is the source still fresh?", "Check how old the data is before you build on it."],
+            ["Your own steps next to it", "A Python step, a report or an email can follow a model."],
+            ["Changes go to Git", "Commit from the same page. Your dbt project stays a normal dbt project."],
+          ]} />
+        </section>
+      </div>
+    </Topic>
+  );
+}
+
 export function DesignerPlusPage() {
   return (
     <Topic
