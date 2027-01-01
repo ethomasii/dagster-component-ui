@@ -589,7 +589,7 @@ export function DesignerBrandingPage() {
             ["Your letterhead", "PDF reports are printed on it, with the edges kept free."],
             ["Your font", "Add its files, and charts and PDFs look right wherever they are made."],
             ["Pictures", "Photos and backgrounds your slides can use."],
-            ["From Notion or Google Drive", "Paste a link to the page where your files are, and pick what you need."],
+            ["From Notion or Google Drive", "Paste a link to the page where your files are and pick what you need. When one changes there, your project gets the new one."],
           ]} />
         </section>
       </div>
