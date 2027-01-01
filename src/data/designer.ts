@@ -38,8 +38,8 @@ export const DESIGNER_TOPICS = [
   },
   {
     path: "/designer/migrate", name: "Move from another tool", card: "/designer/card-migrate.webp",
-    teaser: "Data Factory, SSIS, Alteryx, Airflow and more. Pick the export, and get steps you can open.",
-    title: "Move to Dagster from Data Factory, SSIS, Alteryx or Airflow with Dagster Designer",
+    teaser: "Airflow, Data Factory, SSIS, Alteryx and more. Pick what you have, and get steps you can open.",
+    title: "Move to Dagster from Airflow, Data Factory, SSIS or Alteryx with Dagster Designer",
     description: "Export your jobs, pick the file, and get a Dagster project you can open, change and test. Works for eleven tools. See what comes over, and what needs you.",
   },
   {

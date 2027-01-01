@@ -102,7 +102,7 @@ export function DesignerPage() {
 
       <div className="designer-band">
         <div className="designer-wrap">
-          <h2 className="designer-big">Coming from Data Factory, SSIS or Alteryx? You'll feel at home.</h2>
+          <h2 className="designer-big">Coming from Airflow, Data Factory or Alteryx? You'll feel at home.</h2>
           <p className="designer-lead">
             You still work with boxes, lines and tables. Underneath, every step is a file you can keep in Git, so a change can be reviewed,
             compared and undone.

@@ -369,12 +369,12 @@ export function DesignerAgentsPage() {
 
 /** What the import window lists (Project, Import from…), with what to export. Each has its own migration skill in the component library. */
 const MOVES_FROM: [string, string][] = [
+  ["Airflow", "The folder with your DAGs. Airflow 2.2 and later, and 3."],
   ["Azure Data Factory", "The factory's Git folder, or its ARM template export."],
   ["Synapse pipelines", "The workspace's Git folder, or its template file."],
   ["Fabric Data Factory", "The workspace's Git folder."],
   ["SSIS", "The project folder, an .ispac file or a single .dtsx."],
   ["Alteryx", "A workflow (.yxmd), a package (.yxzp) or a folder of them."],
-  ["Airflow", "The folder with your DAGs. Airflow 2.2 and later, and 3."],
   ["Control-M", "Job definitions as JSON, or the XML export."],
   ["RunMyJobs", "A CAR export."],
   ["SnapLogic", "Pipeline exports (.slp), and the task list if you have it."],
@@ -389,8 +389,19 @@ export function DesignerMigratePage() {
       intro="You don't have to start over. Export your jobs from the old tool, pick the file, and get a Dagster project you can open, change and test."
       small="Moving uses Claude Code, which needs its own account. Its maker may charge for that."
     >
+      <section className="designer-wrap" aria-labelledby="airflow">
+        <h2 id="airflow">Coming from Airflow? See your data, not only your tasks</h2>
+        <Wide
+          id="two-dags" title="Two DAGs, now on one map" picture="moved-airflow" size={[2126, 730]}
+          alt="A moved Airflow project on Designer's map: orders and customers become orders with customers, then sales by product and by city, and a best sellers report"
+        >
+          A nightly DAG, and a weekly report that waited for it. All eight tasks came over, with their schedules and retries, and the check
+          that stops bad data. The DAGs are made up; the totals match the ones we worked out beforehand.
+        </Wide>
+      </section>
+
       <section className="designer-wrap" aria-labelledby="watch">
-        <h2 id="watch">Watch one move</h2>
+        <h2 id="watch">Watch an Alteryx workflow move</h2>
         <p className="designer-lead">
           One of Alteryx's own weekly challenges: find the nearest warehouse for every store, and add up the miles. It took about three
           minutes, and all ten totals match the answer saved in the Alteryx file.
@@ -403,16 +414,9 @@ export function DesignerMigratePage() {
           <h2 id="steps">Three steps, and your old tool stays as it is</h2>
           <Pairs three items={[
             ["1. Pick the file", "Say which tool it comes from and choose what you exported. Designer works on a copy."],
-            ["2. Claude Code rewrites it", "It follows a guide made for that tool, and uses components from this site. Our small samples took three to eleven minutes each."],
+            ["2. Claude Code rewrites it", "It follows a guide made for that tool, and uses components from this site. Our small samples took two to eleven minutes each."],
             ["3. Open it", "The new project opens on the map, with a list of what still needs you."],
           ]} />
-          <Wide
-            id="moved" title="A Data Factory pipeline, after the move" picture="moved" size={[1936, 840]}
-            alt="The moved pipeline on Designer's map: orders, customers and stock are copied to the lake, then lead to daily sales and a reorder list"
-          >
-            This was a nightly Data Factory pipeline, made up for the test: three copies, two stored procedures and a trigger. The order,
-            the retries and the schedule came along.
-          </Wide>
         </section>
       </div>
 
