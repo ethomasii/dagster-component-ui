@@ -9,3 +9,31 @@ export const DESIGNER_META = {
     "Bring data in, clean it, check it and run it on a schedule, without writing code or setting up Python. A free app for Mac, Windows and Linux. What you make is a normal Dagster project.",
   image: "/designer/social.jpg",
 };
+
+/** A page about one part of Designer. vite.config.ts makes an .html with its title and picture for each; vercel.json serves it. */
+export const DESIGNER_TOPICS = [
+  {
+    path: "/designer/ingestions", name: "Bring data in", card: "/designer/card-ingestions.webp",
+    teaser: "340+ sources, one short form each, and a page that shows how every load is going.",
+    title: "Bring data in with Dagster Designer: 340+ sources, no code",
+    description: "Files, databases, apps and web services. Pick a source, fill in a short form, and see how every load is going. Runs on a schedule, a new file or another step.",
+  },
+  {
+    path: "/designer/monitors", name: "Check your data", card: "/designer/card-monitors.webp",
+    teaser: "Checks that fit your tables, in a few clicks. Also for databases you didn't build.",
+    title: "Data quality checks in Dagster Designer: suggested for you, in a few clicks",
+    description: "Designer looks at a table and suggests checks that fit it. Twenty kinds of check, results over time, and a message when something is wrong.",
+  },
+  {
+    path: "/designer/map", name: "The map", card: "/designer/card-map.webp",
+    teaser: "Every step and how it connects. Click one to see its rows and change it.",
+    title: "The map in Dagster Designer: your whole pipeline on one screen",
+    description: "See every step, what feeds it and how it went. Click a step to look at its rows, clean them or change its settings. Drag in a new one.",
+  },
+  {
+    path: "/designer/agents", name: "AI agents", card: "/designer/card-agents.webp",
+    teaser: "Build them from a picture, test them, limit them, and see what each answer cost.",
+    title: "AI agents in Dagster Designer: build, test and keep an eye on them",
+    description: "Start from a ready-made agent or draw your own. Test it on examples, set what it may do and spend, have it wait for a yes, and see every answer it gave.",
+  },
+] as const;

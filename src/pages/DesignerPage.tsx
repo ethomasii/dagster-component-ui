@@ -1,45 +1,9 @@
-import { useEffect, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Download } from "lucide-react";
+import { DownloadButton, Feature, TopicCards, usePageTitle } from "../components/DesignerParts";
 import { PageEyebrow } from "../components/PageEyebrow";
 import { PageHeroBand } from "../components/PageHeroBand";
 import { useCatalog } from "../context/CatalogContext";
 import { DESIGNER_DOWNLOAD_URL, DESIGNER_META, DESIGNER_SOURCE_URL } from "../data/designer";
-
-function DownloadButton() {
-  return (
-    <a href={DESIGNER_DOWNLOAD_URL} target="_blank" rel="noreferrer" className="designer-btn">
-      <Download size={18} aria-hidden /> Download the app
-    </a>
-  );
-}
-
-/** One thing the app does: words next to a real screenshot. */
-function Feature({ id, title, picture, alt, size, points, children }: {
-  id: string;
-  title: string;
-  picture: string;
-  alt: string;
-  size: [number, number];
-  points?: string[];
-  children: ReactNode;
-}) {
-  return (
-    <section className="designer-feature" aria-labelledby={id}>
-      <div>
-        <h3 id={id}>{title}</h3>
-        <p>{children}</p>
-        {points && <ul>{points.map((p) => <li key={p}>{p}</li>)}</ul>}
-      </div>
-      <a href={`/designer/${picture}.webp`} target="_blank" rel="noreferrer" aria-label={`${title}: open the picture`}>
-        <img
-          src={`/designer/${picture}.webp`} alt={alt} width={size[0]} height={size[1]} loading="lazy"
-          className={size[0] > 1.3 * size[1] ? "designer-shot" : "designer-shot designer-shot--tall"}
-        />
-      </a>
-    </section>
-  );
-}
 
 /** The picture at the top: pieces of the real app, in front of its map. */
 function Showpiece() {
@@ -69,12 +33,7 @@ const MOVES_FROM = [
 /** `/designer`: what Dagster Designer is, and why it goes well with this registry. */
 export function DesignerPage() {
   const { catalogTotal } = useCatalog();
-  useEffect(() => {
-    const before = document.title;
-    document.title = DESIGNER_META.title;
-    // Opened directly, the page already has this title: the other pages then get the site's own.
-    return () => { document.title = before === DESIGNER_META.title ? "Eric's Dagster Component Registry" : before; };
-  }, []);
+  usePageTitle(DESIGNER_META.title);
 
   return (
     <div className="designer-page">
@@ -116,6 +75,7 @@ export function DesignerPage() {
         <Feature
           id="ingest" title="Bring your data in" picture="sources" size={[1760, 1278]}
           alt="The Add data window: a search box, the most used sources such as files, Google Sheets, a database table and Stripe, then the rest by subject"
+          more={{ to: "/designer/ingestions", label: "More about bringing data in" }}
         >
           A spreadsheet, a database, Salesforce, Stripe, a web address. Pick where your data is, fill in a short form, and it's on your map.
         </Feature>
@@ -138,6 +98,7 @@ export function DesignerPage() {
           id="watch-data" title="Know when your data is wrong" picture="checks" size={[1344, 1360]}
           alt="Suggested checks for the customers table, such as at least 31 rows, and no blank customer number, name or email address. Four are ticked"
           points={["See every table that isn't checked yet", "Get a Slack, Teams or email message when a step fails"]}
+          more={{ to: "/designer/monitors", label: "More about checking your data" }}
         >
           Designer looks at each table and suggests checks that fit it. Tick the ones you want, and they run with your data.
         </Feature>
@@ -250,6 +211,7 @@ export function DesignerPage() {
             "Test it on examples, and again after every change",
             "Have it wait for a person's yes, in Designer or in Slack",
           ]}
+          more={{ to: "/designer/agents", label: "More about agents" }}
         >
           This one sorts the shop's messages, checks the facts and drafts the replies. You can look at everything it did.
         </Feature>
@@ -265,7 +227,13 @@ export function DesignerPage() {
         </div>
       </div>
 
-      <section className="designer-wrap" aria-labelledby="good-to-know">
+      <section className="designer-wrap" aria-labelledby="closer">
+        <h2 id="closer" className="designer-big">Take a closer look</h2>
+        <p className="designer-lead">There is a lot more to each part.</p>
+        <TopicCards />
+      </section>
+
+      <section className="designer-wrap designer-wrap--next" aria-labelledby="good-to-know">
         <h2 id="good-to-know">Good to know</h2>
         <dl className="designer-facts">
           <div>
