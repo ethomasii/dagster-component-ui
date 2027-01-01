@@ -40,6 +40,6 @@ export const DESIGNER_TOPICS = [
     path: "/designer/dagster-plus", name: "Work with Dagster+", card: "/designer/card-dagster-plus.webp",
     teaser: "Open what's live, change it, try it on your computer, and send it back.",
     title: "Change what runs on Dagster+ with Dagster Designer, and try it first",
-    description: "Sign in to your Dagster+ organization, edit or add steps and agents, test them on your own computer with the same keys, and publish as a pull request.",
+    description: "Sign in to your Dagster+ organization, edit or add steps, schedules and checks, test them on your own computer with the same keys, and publish as a pull request.",
   },
 ] as const;

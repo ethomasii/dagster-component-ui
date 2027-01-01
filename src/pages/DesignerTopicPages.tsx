@@ -378,10 +378,10 @@ export function DesignerPlusPage() {
         <h2 id="see">Open what you already have</h2>
         <p className="designer-lead">Sign in with your browser and pick a deployment. It doesn't have to be made with Designer.</p>
         <Wide
-          id="live" title="Your live pipelines, with the same buttons" picture="plus-agents" size={[2092, 1440]}
-          alt="Agents that run on Dagster+, each drawn as steps with the buttons Details, Edit and Show on the map, and what the last run cost"
+          id="live" title="Your live pipelines, with the same buttons" picture="plus-pipeline" size={[2280, 812]}
+          alt="A pipeline that runs on Dagster+, on the map: a file with orders and a file with contacts become one table and an Excel file. One step is open, with its settings and a Run button"
         >
-          The map, the loads, the checks, the schedules, the runs and the agents, with how each of them is doing.
+          See your pipelines on the map, with every load, check, schedule and run, and how each of them is doing.
         </Wide>
       </section>
 
@@ -389,7 +389,7 @@ export function DesignerPlusPage() {
         <section className="designer-wrap" aria-labelledby="change">
           <h2 id="change">Change it, try it, send it back</h2>
           <Pairs three items={[
-            ["1. Edit or add", "Change a step or an agent in the same editor as on your computer, or add a new one."],
+            ["1. Edit or add", "Change a step, a schedule or a check the same way as on your computer, or add a new one."],
             ["2. Try it here", "Run it on your own computer first, with the keys copied from Dagster+. What is live stays as it is."],
             ["3. Send it", "It becomes a pull request. Dagster+ can build a separate copy to try. It goes live when your team merges it."],
           ]} />
