@@ -37,6 +37,12 @@ export const DESIGNER_TOPICS = [
     description: "Start from a ready-made agent or draw your own. Test it on examples, set what it may do and spend, have it wait for a yes, and see every answer it gave.",
   },
   {
+    path: "/designer/migrate", name: "Move from another tool", card: "/designer/card-migrate.webp",
+    teaser: "Data Factory, SSIS, Alteryx, Airflow and more. Pick the export, and get steps you can open.",
+    title: "Move to Dagster from Data Factory, SSIS, Alteryx or Airflow with Dagster Designer",
+    description: "Export your jobs, pick the file, and get a Dagster project you can open, change and test. Works for eleven tools. See what comes over, and what needs you.",
+  },
+  {
     path: "/designer/dagster-plus", name: "Work with Dagster+", card: "/designer/card-dagster-plus.webp",
     teaser: "Open what's live, change it, try it on your computer, and send it back.",
     title: "Change what runs on Dagster+ with Dagster Designer, and try it first",

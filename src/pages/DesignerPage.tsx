@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 import { DownloadButton, Feature, TopicCards, usePageTitle, Walkthrough } from "../components/DesignerParts";
 import { PageEyebrow } from "../components/PageEyebrow";
 import { PageHeroBand } from "../components/PageHeroBand";
@@ -24,11 +25,6 @@ function Showpiece() {
     </div>
   );
 }
-
-/** What the import window lists (Project, Import from…). Each has its own migration skill in the component library. */
-const MOVES_FROM = [
-  "Azure Data Factory", "Synapse pipelines", "Fabric Data Factory", "SSIS", "Alteryx", "Airflow", "Control-M", "RunMyJobs", "SnapLogic", "StreamSets", "dbt Cloud",
-];
 
 /** `/designer`: what Dagster Designer is, and why it goes well with this registry. */
 export function DesignerPage() {
@@ -111,18 +107,15 @@ export function DesignerPage() {
             You still work with boxes, lines and tables. Underneath, every step is a file you can keep in Git, so a change can be reviewed,
             compared and undone.
           </p>
-          <ul className="designer-tags" aria-label="Tools you can bring work over from">
-            {MOVES_FROM.map((t) => <li key={t}>{t}</li>)}
-          </ul>
 
           <section className="designer-wide" aria-labelledby="migrate">
             <h3 id="migrate">Bring your pipelines with you</h3>
             <p>
-              Export them from the old tool and pick the file. Your AI, such as Claude Code, rewrites them as steps you can open and change,
-              and your export stays as it was. This is one of Alteryx's own weekly challenges, moved in about three minutes: all ten totals
-              match the answer saved in the Alteryx file.
+              Pick the file you exported, and Claude Code rewrites it as steps you can open and change. This is one of Alteryx's own weekly
+              challenges, moved in about three minutes: all ten totals match the answer saved in the Alteryx file.
             </p>
             <Walkthrough name="walk-migrate" label="An Alteryx workflow is imported into Dagster Designer, appears on the map as steps, and gives the same ten totals." note="The workflow is one of Alteryx's public weekly challenges." />
+            <Link to="/designer/migrate" className="designer-more">More about moving, for eleven tools <ArrowRight size={16} aria-hidden /></Link>
           </section>
 
           <Feature

@@ -367,6 +367,86 @@ export function DesignerAgentsPage() {
   );
 }
 
+/** What the import window lists (Project, Import from…), with what to export. Each has its own migration skill in the component library. */
+const MOVES_FROM: [string, string][] = [
+  ["Azure Data Factory", "The factory's Git folder, or its ARM template export."],
+  ["Synapse pipelines", "The workspace's Git folder, or its template file."],
+  ["Fabric Data Factory", "The workspace's Git folder."],
+  ["SSIS", "The project folder, an .ispac file or a single .dtsx."],
+  ["Alteryx", "A workflow (.yxmd), a package (.yxzp) or a folder of them."],
+  ["Airflow", "The folder with your DAGs. Airflow 2.2 and later, and 3."],
+  ["Control-M", "Job definitions as JSON, or the XML export."],
+  ["RunMyJobs", "A CAR export."],
+  ["SnapLogic", "Pipeline exports (.slp), and the task list if you have it."],
+  ["StreamSets", "Pipeline JSON, or Control Hub's .zip export."],
+  ["dbt Cloud", "Your jobs as JSON from its Admin API, next to your dbt project."],
+];
+
+export function DesignerMigratePage() {
+  return (
+    <Topic
+      path="/designer/migrate" heading="Bring your pipelines with you"
+      intro="You don't have to start over. Export your jobs from the old tool, pick the file, and get a Dagster project you can open, change and test."
+      small="Moving uses Claude Code, which needs its own account. Its maker may charge for that."
+    >
+      <section className="designer-wrap" aria-labelledby="watch">
+        <h2 id="watch">Watch one move</h2>
+        <p className="designer-lead">
+          One of Alteryx's own weekly challenges: find the nearest warehouse for every store, and add up the miles. It took about three
+          minutes, and all ten totals match the answer saved in the Alteryx file.
+        </p>
+        <Walkthrough name="walk-migrate" label="An Alteryx workflow is imported into Dagster Designer, appears on the map as steps, and gives the same ten totals." note="The workflow is one of Alteryx's public weekly challenges." />
+      </section>
+
+      <div className="designer-band">
+        <section className="designer-wrap" aria-labelledby="steps">
+          <h2 id="steps">Three steps, and your old tool stays as it is</h2>
+          <Pairs three items={[
+            ["1. Pick the file", "Say which tool it comes from and choose what you exported. Designer works on a copy."],
+            ["2. Claude Code rewrites it", "It follows a guide made for that tool, and uses components from this site. Our small samples took three to eleven minutes each."],
+            ["3. Open it", "The new project opens on the map, with a list of what still needs you."],
+          ]} />
+          <Wide
+            id="moved" title="A Data Factory pipeline, after the move" picture="moved" size={[1936, 840]}
+            alt="The moved pipeline on Designer's map: orders, customers and stock are copied to the lake, then lead to daily sales and a reorder list"
+          >
+            This was a nightly Data Factory pipeline, made up for the test: three copies, two stored procedures and a trigger. The order,
+            the retries and the schedule came along.
+          </Wide>
+        </section>
+      </div>
+
+      <section className="designer-wrap" aria-labelledby="comes">
+        <h2 id="comes">What comes over, and what needs you</h2>
+        <Pairs three items={[
+          ["Your steps, in order", "With the names they had, so you can find your way."],
+          ["Your schedules", "They arrive turned off, so nothing runs twice while both tools are there."],
+          ["Tests", "Written along with the steps, and run before you get the project."],
+          ["Keys and passwords: you", "They are never in an export. You get a list of what to fill in."],
+          ["What has no match: you decide", "Some parts can't be moved, or work differently. They are listed for you, with the reason."],
+          ["The last check: you", "Run both for a while and compare the results before you turn the old one off."],
+        ]} />
+      </section>
+
+      <div className="designer-band">
+        <section className="designer-wrap" aria-labelledby="tools">
+          <h2 id="tools">Eleven tools, and what to export</h2>
+          <Pairs three items={MOVES_FROM} />
+        </section>
+      </div>
+
+      <section className="designer-wrap" aria-labelledby="after">
+        <h2 id="after">You'll feel at home</h2>
+        <Pairs three items={[
+          ["Still boxes and lines", "Click a step to see its rows, and change it with your data in front of you."],
+          ["Every change is kept", "Each step is a file in Git, so a change can be reviewed, compared and undone."],
+          ["It's yours", "What you get is a normal Dagster project. It runs with or without Designer."],
+        ]} />
+      </section>
+    </Topic>
+  );
+}
+
 export function DesignerPlusPage() {
   return (
     <Topic
