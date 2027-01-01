@@ -387,7 +387,7 @@ export function Layout({ children }: { children: ReactNode }) {
             >
             <Link
               to="/designer"
-              style={navPillStyle(loc.pathname === "/designer")}
+              style={navPillStyle(loc.pathname.startsWith("/designer"))}
               title="Dagster Designer: a free app to build with these components without writing code"
             >
               Designer

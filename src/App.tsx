@@ -23,6 +23,7 @@ import { BlogIndex } from "./pages/BlogIndex";
 import { BlogDetail } from "./pages/BlogDetail";
 import { UnifiedSearch } from "./pages/UnifiedSearch";
 import { DesignerPage } from "./pages/DesignerPage";
+import { DesignerAgentsPage, DesignerIngestionsPage, DesignerMapPage, DesignerMonitorsPage } from "./pages/DesignerTopicPages";
 import { DccAgentStandalonePage } from "./pages/DccAgentStandalonePage";
 import { DccAgentSharedPage } from "./pages/DccAgentSharedPage";
 
@@ -33,6 +34,10 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/designer" element={<DesignerPage />} />
+          <Route path="/designer/ingestions" element={<DesignerIngestionsPage />} />
+          <Route path="/designer/monitors" element={<DesignerMonitorsPage />} />
+          <Route path="/designer/map" element={<DesignerMapPage />} />
+          <Route path="/designer/agents" element={<DesignerAgentsPage />} />
           <Route path="/get-started" element={<GetStartedPage />} />
           <Route path="/ai-assistants" element={<AiAssistantsPage />} />
           <Route path="/dagster-plus" element={<DeployDagsterPlusPage />} />

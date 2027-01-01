@@ -6,6 +6,7 @@
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/$1" },
     { "source": "/designer", "destination": "/designer.html" },
+    { "source": "/designer/:topic(ingestions|monitors|map|agents)", "destination": "/designer-:topic.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
