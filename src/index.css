@@ -645,10 +645,11 @@ dd {
 .designer-show-card img { width: 100%; }
 .designer-show-card figcaption { padding: 10px 14px; font-size: 14px; font-weight: 650; color: #fff; }
 .designer-show-chart { width: 34%; right: 0; top: 4%; }
-.designer-show-receipt { width: 43%; left: 0; bottom: 8%; }
-.designer-show-try { width: 46%; right: 2%; bottom: 0; }
+.designer-show-clean { width: 31%; left: 0; bottom: 3%; }
+.designer-show-checks { width: 45%; right: 2%; bottom: 0; }
 .designer-shot--tall { max-width: 520px; margin-inline: auto; }
 .designer-pairs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 24px 32px; margin-top: 28px; }
+.designer-pairs--three { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
 .designer-pairs h3, .designer-steps h3 { font-size: 1rem; }
 .designer-pairs p, .designer-steps p, .designer-feature p { margin: 0; color: var(--text-muted); }
 .designer-feature { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 40px; align-items: center; margin-top: 56px; }
@@ -657,6 +658,10 @@ dd {
 .designer-feature p { font-size: 16px; }
 .designer-feature ul { margin: 12px 0 0; padding-left: 20px; color: var(--text-muted); }
 .designer-feature li { margin: 4px 0; }
+.designer-wide { margin-top: 56px; }
+.designer-wide p { max-width: 760px; margin: 0 0 20px; font-size: 16px; color: var(--text-muted); }
+.designer-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 0; padding: 0; list-style: none; }
+.designer-tags li { padding: 6px 14px; border: 1px solid var(--border-strong); border-radius: 999px; font-size: 14px; font-weight: 600; }
 .designer-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 28px 32px; margin: 28px 0 0; padding: 0; list-style: none; counter-reset: step; }
 .designer-steps li { counter-increment: step; }
 .designer-steps li::before { content: counter(step); display: grid; place-items: center; width: 30px; height: 30px; margin-bottom: 10px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 14px; font-weight: 700; }
