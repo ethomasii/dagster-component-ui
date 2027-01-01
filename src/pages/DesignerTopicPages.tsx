@@ -451,6 +451,161 @@ export function DesignerMigratePage() {
   );
 }
 
+export function DesignerDbtPage() {
+  return (
+    <Topic
+      path="/designer/dbt" heading="Your dbt models, and everything around them"
+      intro="dbt knows your models. Designer also knows what loads the data and who uses the result, so you see the whole way on one screen and run it as one."
+    >
+      <section className="designer-wrap" aria-labelledby="watch">
+        <h2 id="watch">Half a minute with two dbt projects</h2>
+        <Walkthrough name="walk-dbt" label="Two dbt projects in Dagster Designer: the models of one, how they connect, one model with its tests and rows, and all of it on the map." />
+
+        <Wide
+          id="whole-way" title="From the load to the dashboard" picture="dbt-lineage" size={[2000, 650]}
+          alt="Lineage of a dbt project: three loads fill its source tables, which feed staging models, order totals and best customers, and then a weekly report, a dashboard and a model in another dbt project"
+        >
+          Your models are in the middle. On the left is what fills their tables, on the right who reads them, also when that is another
+          dbt project. Something wrong with a number? Follow the line back.
+        </Wide>
+      </section>
+
+      <div className="designer-band">
+        <section className="designer-wrap" aria-labelledby="bring">
+          <h2 id="bring">Bring your project as it is</h2>
+          <Pairs three items={[
+            ["From dbt Cloud", "Connect with an API key, or pick the files you exported. Its jobs and schedules come along."],
+            ["From Git", "Give the address of the repository. Your models, tests and docs stay where they are."],
+            ["A new one", "Start empty, on the database you already use."],
+          ]} />
+        </section>
+      </div>
+
+      <section className="designer-wrap" aria-labelledby="work">
+        <h2 id="work">Made for people who live in dbt</h2>
+        <Feature
+          id="steps" title="Write a model without writing SQL" picture="dbt-steps" size={[2060, 1035]}
+          alt="A dbt model opened as five steps: keep some rows, totals for each city, a new column, a rank and a sort, next to the rows they give"
+          points={["Filter, group, join, rank and more, with your real rows next to it", "Saved as plain dbt SQL anyone can read", "Open it again later and carry on with the steps"]}
+        >
+          Start from any model and pick what should happen to it. Prefer SQL? Write it here too.
+        </Feature>
+        <Feature
+          id="projects" title="Several projects, side by side" picture="dbt-projects" size={[2060, 1470]}
+          alt="Two dbt projects as cards, marketing and shop, and the shop's seven models with their tests and last run"
+          points={["A card for each, with how its last run went", "Models one project takes from another are connected", "All of them on one map"]}
+        >
+          Most teams have more than one. Pick a card and you see that project's models, tests and docs.
+        </Feature>
+        <Feature
+          id="model" title="One model, all you want to know" picture="dbt-model" size={[878, 1260]}
+          alt="The best customers model: what it is, its two tests, what it is made from and who uses it"
+          points={["Its rows, without opening another tool", "Where each column comes from", "What changed since the last commit"]}
+        >
+          Click a model to see what it is, how it went, what it is made from and who would notice if it broke.
+        </Feature>
+        <Feature
+          id="tests" title="Tests you can read" picture="dbt-tests" size={[2060, 1120]}
+          alt="Twelve passed tests written as sentences, such as: order id never appears twice"
+        >
+          "order_id never appears twice" says more than "unique". Add one with a few clicks. They are ordinary dbt tests in your own files.
+        </Feature>
+      </section>
+
+      <div className="designer-band">
+        <section className="designer-wrap" aria-labelledby="run">
+          <h2 id="run">Run less, and at the right moment</h2>
+          <Pairs three items={[
+            ["Only what changed", "One button runs the models you changed since your last commit."],
+            ["When the data is in", "Start your models after a load has finished, and not at an hour you hope is late enough."],
+            ["A set you picked", "Save a selection of models under a name, and run it by hand or on a schedule."],
+            ["Is the source still fresh?", "Check how old the data is before you build on it."],
+            ["Your own steps next to it", "A Python step, a report or an email can follow a model."],
+            ["Changes go to Git", "Commit from the same page. If the dbt project has a repository of its own, your change goes there as a pull request."],
+          ]} />
+        </section>
+      </div>
+    </Topic>
+  );
+}
+
+export function DesignerBrandingPage() {
+  return (
+    <Topic
+      path="/designer/branding" heading="Everything you send out looks like you made it"
+      intro="Set your colors, logo and font once. Every report, slide, email and dashboard your pipelines make uses them from then on."
+    >
+      <section className="designer-wrap" aria-labelledby="same">
+        <h2 id="same">One report, two companies</h2>
+        <p className="designer-lead">The steps and the numbers are the same. Only the branding is different.</p>
+        <Wide
+          id="two" title="Slides, pages and emails change together" picture="branding-two" size={[2000, 1233]}
+          alt="The same December report for two made-up companies. Copper and Clay in terracotta with a serif font, Harbor and Pine in teal with a plain one: a title slide, a web page, a slide with a chart and an email each"
+        >
+          Nobody lined these up by hand. Each company picked its colors, its logo and its font, and ran the same project.
+        </Wide>
+      </section>
+
+      <section className="designer-wrap" aria-labelledby="watch">
+        <h2 id="watch">See it change</h2>
+        <Walkthrough name="walk-branding" label="On the Branding page in Dagster Designer the look switches from one company to another, and AI then draws a set of slides in its colors." />
+      </section>
+
+      <div className="designer-band">
+        <section className="designer-wrap" aria-labelledby="what">
+          <h2 id="what">What follows your branding</h2>
+          <Pairs three items={[
+            ["Files", "PowerPoint, Word, Excel and PDF, with your logo and font."],
+            ["Emails", "Reports and alerts that look right in a mail program and on a phone."],
+            ["Pages", "Web pages, dashboards, and the page with your data checks."],
+          ]} />
+        </section>
+      </div>
+
+      <section className="designer-wrap" aria-labelledby="make">
+        <h2 id="make">Made to be shown to people</h2>
+        <Feature
+          id="slides" title="Describe the slides you want" picture="branding-slides" size={[1164, 842]}
+          alt="Eight slides drawn for Copper and Clay: an opening slide with a landscape, a new part, three big numbers, a chart, a table, a few points, a quote and a closing slide"
+          points={["See every slide before you keep it", "Ask for changes until it is right", "Your pipeline fills them with real numbers on each run"]}
+        >
+          Say "calm, lots of empty space, big numbers", and AI draws a set in your colors. You keep an ordinary PowerPoint file.
+        </Feature>
+        <Feature
+          id="charts" title="Charts that belong together" picture="branding-charts" size={[2000, 1124]}
+          alt="A line chart, a ring chart, three number tiles and a funnel in the colors of Copper and Clay"
+          points={["Lines, bars, rings, funnels, number tiles and more", "Colors people with color blindness can tell apart", "Text that stays readable on any of your colors"]}
+        >
+          Give one color or a whole set. The rest is picked to go with it.
+        </Feature>
+      </section>
+
+      <div className="designer-band">
+        <section className="designer-wrap" aria-labelledby="own">
+          <h2 id="own">You already have templates? Use those</h2>
+          <Pairs three items={[
+            ["Your PowerPoint file", "Use the slides your company already has. Your pipeline picks the one it needs and fills it in."],
+            ["Word and Excel", "Write {{title}} or any name of your own where something should go."],
+            ["Your letterhead", "PDF reports are printed on it, with the edges kept free."],
+            ["Your font", "Add its files, and charts and PDFs look right wherever they are made."],
+            ["Pictures", "Photos and backgrounds your slides can use."],
+            ["From Notion or Google Drive", "Paste a link to the page where your files are and pick what you need. When one changes there, your project gets the new one."],
+          ]} />
+        </section>
+      </div>
+
+      <section className="designer-wrap" aria-labelledby="share">
+        <h2 id="share">Set it up once, for all your projects</h2>
+        <Pairs three items={[
+          ["Work and personal", "Keep several brandings on your computer, and pick one for each project."],
+          ["One for the whole team", "Keep it in a Git repository. Change the logo there, and projects that keep up with it have it the next time they are published."],
+          ["If that can't be reached", "Your project goes on with the last copy it has, so a report never comes out bare."],
+        ]} />
+      </section>
+    </Topic>
+  );
+}
+
 export function DesignerPlusPage() {
   return (
     <Topic
