@@ -529,77 +529,89 @@ export function DesignerDbtPage() {
   );
 }
 
-export function DesignerBrandingPage() {
+export function DesignerAppsPage() {
   return (
     <Topic
-      path="/designer/branding" heading="Everything you send out looks like you made it"
-      intro="Set your colors, logo and font once. Every report, slide, email and dashboard your pipelines make uses them from then on."
+      path="/designer/apps" heading="Give people something they'll want to open"
+      intro="Dashboards, workbooks, small apps, blogs, slides and emails. Your pipeline makes them from your data, in your company's look, and makes them again when the data changes."
     >
-      <section className="designer-wrap" aria-labelledby="same">
-        <h2 id="same">One report, two companies</h2>
-        <p className="designer-lead">The steps and the numbers are the same. Only the branding is different.</p>
-        <Wide
-          id="two" title="Slides, pages and emails change together" picture="branding-two" size={[2000, 1233]}
-          alt="The same December report for two made-up companies. Copper and Clay in terracotta with a serif font, Harbor and Pine in teal with a plain one: a title slide, a web page, a slide with a chart and an email each"
-        >
-          Nobody lined these up by hand. Each company picked its colors, its logo and its font, and ran the same project.
-        </Wide>
-      </section>
-
       <section className="designer-wrap" aria-labelledby="watch">
-        <h2 id="watch">See it change</h2>
-        <Walkthrough name="walk-branding" label="On the Branding page in Dagster Designer the look switches from one company to another, and AI then draws a set of slides in its colors." />
+        <h2 id="watch">From a table to a site people can use</h2>
+        <p className="designer-lead">One template makes all three pages: what changed, a dashboard, and every row. It works without AI.</p>
+        <Walkthrough
+          name="walk-apps" label="A report site is started from a template in Dagster Designer. Its summary, dashboard and workbook are opened, filtered with a click, and given a new formula column."
+          note="The shop, Copper and Clay, is made up, and its dashboard has a few more charts than the template starts with."
+        />
       </section>
 
-      <div className="designer-band">
-        <section className="designer-wrap" aria-labelledby="what">
-          <h2 id="what">What follows your branding</h2>
-          <Pairs three items={[
-            ["Files", "PowerPoint, Word, Excel and PDF, with your logo and font."],
-            ["Emails", "Reports and alerts that look right in a mail program and on a phone."],
-            ["Pages", "Web pages, dashboards, and the page with your data checks."],
-          ]} />
-        </section>
-      </div>
-
-      <section className="designer-wrap" aria-labelledby="make">
-        <h2 id="make">Made to be shown to people</h2>
-        <Feature
-          id="slides" title="Describe the slides you want" picture="branding-slides" size={[1164, 842]}
-          alt="Eight slides drawn for Copper and Clay: an opening slide with a landscape, a new part, three big numbers, a chart, a table, a few points, a quote and a closing slide"
-          points={["See every slide before you keep it", "Ask for changes until it is right", "Your pipeline fills them with real numbers on each run"]}
+      <section className="designer-wrap" aria-labelledby="made">
+        <h2 id="made">Ready-made, and yours to change</h2>
+        <Wide
+          id="dashboard" title="A dashboard that answers when you click it" picture="apps-dashboard" size={[2000, 1709]}
+          alt="A dashboard for Copper and Clay: four big numbers, sales each week, where people buy, best sellers, and which kinds of products go to which city"
         >
-          Say "calm, lots of empty space, big numbers", and AI draws a set in your colors. You keep an ordinary PowerPoint file.
+          Click a slice, and every other chart follows. Filter by date or by city, move things around, and send a link to exactly what you see. There are
+          about 40 kinds of chart, from plain bars to flows, heatmaps and maps.
+        </Wide>
+        <Feature
+          id="workbook" title="A spreadsheet nobody can break" picture="apps-workbook" size={[1600, 1099]}
+          alt="The workbook page with every order: a chart, a table, and a window where a formula column called Big order is added and tried on a few rows"
+          points={["Sort, filter, group and make pivot tables", "A chart above the rows", "Copy a link to your view, or download the rows"]}
+        >
+          Every row, online. People add their own formulas and columns, and your data stays as it was.
         </Feature>
         <Feature
-          id="charts" title="Charts that belong together" picture="branding-charts" size={[2000, 1124]}
-          alt="A line chart, a ring chart, three number tiles and a funnel in the colors of Copper and Clay"
-          points={["Lines, bars, rings, funnels, number tiles and more", "Colors people with color blindness can tell apart", "Text that stays readable on any of your colors"]}
+          id="form" title="A small app: people choose, and get their rows" picture="apps-form" size={[807, 762]}
+          alt="The window Share orders as an app: a title, what it's for, and three things people can choose, a date range, a status and an item"
+          points={["Dates, lists and search, picked from your table", "Your pipeline runs for each person who asks", "You say who can open it"]}
         >
-          Give one color or a whole set. The rest is picked to go with it.
+          If you know Alteryx's analytic apps, this is that idea on a web page. Your colleagues need no software and no training. They download what they
+          asked for and open it in Excel.
         </Feature>
-      </section>
-
-      <div className="designer-band">
-        <section className="designer-wrap" aria-labelledby="own">
-          <h2 id="own">You already have templates? Use those</h2>
-          <Pairs three items={[
-            ["Your PowerPoint file", "Use the slides your company already has. Your pipeline picks the one it needs and fills it in."],
-            ["Word and Excel", "Write {{title}} or any name of your own where something should go."],
-            ["Your letterhead", "PDF reports are printed on it, with the edges kept free."],
-            ["Your font", "Add its files, and charts and PDFs look right wherever they are made."],
-            ["Pictures", "Photos and backgrounds your slides can use."],
-            ["From Notion or Google Drive", "Paste a link to the page where your files are and pick what you need. When one changes there, your project gets the new one."],
-          ]} />
-        </section>
-      </div>
-
-      <section className="designer-wrap" aria-labelledby="share">
-        <h2 id="share">Set it up once, for all your projects</h2>
+        <Feature
+          id="blog" title="A blog that writes itself every week" picture="apps-blog" size={[1400, 1004]}
+          alt="A blog called From the workshop with a new post every Friday, each with a date, a title, a short text and its subjects"
+        >
+          AI reads what is new about your subject and writes one post, with its sources. Older posts stay, and readers can follow along with RSS.
+        </Feature>
         <Pairs three items={[
-          ["Work and personal", "Keep several brandings on your computer, and pick one for each project."],
-          ["One for the whole team", "Keep it in a Git repository. Change the logo there, and projects that keep up with it have it the next time they are published."],
-          ["If that can't be reached", "Your project goes on with the last copy it has, so a report never comes out bare."],
+          ["A map of your places", "Shops, projects or addresses, with a list next to it."],
+          ["A page for an event or a product", "Write a few notes. AI makes the headline, the questions and answers, and the button."],
+          ["A page to search", "Every row becomes a card people can search and filter."],
+        ]} />
+      </section>
+
+      <div className="designer-band">
+        <section className="designer-wrap" aria-labelledby="look">
+          <h2 id="look">Set your look once. Everything follows.</h2>
+          <p className="designer-lead">Your colors, logo and font go into every chart, slide, page, email, Word file, Excel file and PDF.</p>
+          <Wide
+            id="two" title="One report, two companies" picture="branding-two" size={[2000, 1233]}
+            alt="The same December report for two made-up companies. Copper and Clay in terracotta with a serif font, Harbor and Pine in teal with a plain one: a title slide, a web page, a slide with a chart and an email each"
+          >
+            The steps and the numbers are the same. Each company picked its colors, its logo and its font, and ran the same project.
+          </Wide>
+          <Feature
+            id="slides" title="Describe the slides you want" picture="branding-slides" size={[1164, 842]}
+            alt="Eight slides drawn for Copper and Clay: an opening slide with a landscape, a new part, three big numbers, a chart, a table, a few points, a quote and a closing slide"
+            points={["See every slide before you keep it", "Your pipeline fills them with real numbers on each run", "You keep an ordinary PowerPoint file"]}
+          >
+            Say "calm, lots of empty space, big numbers", and AI draws a set in your colors.
+          </Feature>
+          <Pairs three items={[
+            ["Use the templates you have", "Your company's PowerPoint, Word and Excel files, and your letterhead for PDFs."],
+            ["From Notion or Google Drive", "Paste a link to where your files are and pick what you need. When one changes there, your project gets the new one."],
+            ["One look for the whole team", "Keep it in a Git repository that every project uses, or pick another for your own projects."],
+          ]} />
+        </section>
+      </div>
+
+      <section className="designer-wrap" aria-labelledby="out">
+        <h2 id="out">Out the door, on time</h2>
+        <Pairs three items={[
+          ["On a schedule", "Every Monday at 8, or as soon as new data is in."],
+          ["Checked first", "Checks on your data run before the report goes out, and a person can have the last word."],
+          ["Online", "Put pages on Vercel, Netlify, Cloudflare, AWS, Azure or Google Cloud, with your own account there. Small apps run your pipeline on Dagster+."],
         ]} />
       </section>
     </Topic>
