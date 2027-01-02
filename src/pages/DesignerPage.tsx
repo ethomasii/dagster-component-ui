@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
-import { DownloadButton, Feature, TopicCards, usePageTitle, Walkthrough } from "../components/DesignerParts";
+import { DownloadButton, Feature, TopicCards, usePageTitle, Walkthrough, Wide } from "../components/DesignerParts";
 import { PageEyebrow } from "../components/PageEyebrow";
 import { PageHeroBand } from "../components/PageHeroBand";
 import { useCatalog } from "../context/CatalogContext";
@@ -38,8 +38,8 @@ export function DesignerPage() {
           <PageEyebrow light>Dagster Designer</PageEyebrow>
           <h1>Drag it. Click it. Or just ask.</h1>
           <p>
-            Dagster Designer is one app for the whole job: bring your data in, clean it, check it and run it on a schedule. No code to
-            write. No Python or Dagster to set up.
+            Dagster Designer is one app for the whole job: bring your data in, clean it, check it, and turn it into dashboards and
+            reports that stay up to date. No code to write. No Python or Dagster to set up.
           </p>
           <div className="designer-actions">
             <DownloadButton />
@@ -97,6 +97,52 @@ export function DesignerPage() {
           more={{ to: "/designer/monitors", label: "More about checking your data" }}
         >
           Designer looks at each table and suggests checks that fit it. Tick the ones you want, and they run with your data.
+        </Feature>
+      </div>
+
+      <div className="designer-band">
+        <div className="designer-wrap">
+          <h2 className="designer-big">Then give people something they'll want to open</h2>
+          <p className="designer-lead">
+            Dashboards, online workbooks, small apps, blogs and slides, made by your pipeline and made again when the data changes.
+          </p>
+          <Wide
+            id="dashboards" title="A dashboard that answers when you click it" picture="apps-dashboard" size={[2000, 1709]}
+            alt="A dashboard for Copper and Clay: four big numbers, sales each week, where people buy, best sellers, and which kinds of products go to which city"
+          >
+            Click a slice, and every other chart follows. Start from a template, pick your table, and it's a web page you can share.
+          </Wide>
+          <Feature
+            id="apps" title="A small app for your colleagues" picture="apps-form" size={[807, 762]}
+            alt="The window Share orders as an app: a title, what it's for, and three things people can choose, a date range, a status and an item"
+          >
+            They pick a date, a status or a product on a web page, and get their rows. There is nothing for them to install.
+          </Feature>
+          <Feature
+            id="look" title="Everything in your company's look" picture="branding-two" size={[2000, 1233]}
+            alt="The same December report for two made-up companies, one in terracotta and one in teal: a title slide, a web page, a slide with a chart and an email each"
+            more={{ to: "/designer/apps", label: "More about apps, dashboards and reports" }}
+          >
+            Set your colors, logo and templates once. Charts, slides, pages, emails, and Word, Excel and PDF files all follow.
+          </Feature>
+        </div>
+      </div>
+
+      <div className="designer-wrap">
+        <h2 className="designer-big">Use dbt? See everything around your models.</h2>
+        <p className="designer-lead">Bring your projects from dbt Cloud or Git, one or several. They stay ordinary dbt projects.</p>
+        <Wide
+          id="dbt-lineage" title="From the load to the dashboard, on one screen" picture="dbt-lineage" size={[2000, 650]}
+          alt="Lineage of a dbt project: three loads fill its source tables, which feed staging models, order totals and best customers, and then a weekly report, a dashboard and a model in another dbt project"
+        >
+          See what fills each table and who reads every model. Run them as one, as soon as the data is in.
+        </Wide>
+        <Feature
+          id="dbt-steps" title="Write a model without writing SQL" picture="dbt-steps" size={[2060, 1035]}
+          alt="A dbt model opened as five steps: keep some rows, totals for each city, a new column, a rank and a sort, next to the rows they give"
+          more={{ to: "/designer/dbt", label: "More about dbt" }}
+        >
+          Filter, group and join with your real rows next to it. It's saved as plain dbt SQL anyone can read.
         </Feature>
       </div>
 
